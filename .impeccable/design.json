@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-07-10T10:00:00.000Z",
+  "title": "Design System: Kop-hub Main Web",
+  "extensions": {
+    "colorMeta": {
+      "admin-accent": {
+        "role": "primary",
+        "displayName": "Cooperative Emerald",
+        "canonical": "oklch(0.52 0.13 155)",
+        "cssVar": "--admin-accent",
+        "tailwind": "admin-accent",
+        "tonalRamp": [
+          "oklch(0.22 0.08 155)",
+          "oklch(0.32 0.10 155)",
+          "oklch(0.40 0.11 155)",
+          "oklch(0.46 0.13 155)",
+          "oklch(0.52 0.13 155)",
+          "oklch(0.62 0.11 155)",
+          "oklch(0.75 0.08 155)",
+          "oklch(0.95 0.03 155)"
+        ]
+      },
+      "admin-sidebar": {
+        "role": "neutral",
+        "displayName": "Ledger Slate Sidebar",
+        "canonical": "oklch(0.24 0.022 252)",
+        "cssVar": "--admin-sidebar",
+        "tailwind": "admin-sidebar",
+        "tonalRamp": [
+          "oklch(0.15 0.018 252)",
+          "oklch(0.18 0.020 252)",
+          "oklch(0.22 0.022 252)",
+          "oklch(0.24 0.022 252)",
+          "oklch(0.35 0.020 252)",
+          "oklch(0.48 0.018 252)",
+          "oklch(0.72 0.02 250)",
+          "oklch(0.90 0.008 250)"
+        ]
+      },
+      "admin-ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(0.22 0.022 252)",
+        "cssVar": "--admin-ink",
+        "tailwind": "admin-ink"
+      },
+      "admin-bg": {
+        "role": "neutral",
+        "displayName": "Page Ground",
+        "canonical": "oklch(0.975 0.004 250)",
+        "cssVar": "--admin-bg",
+        "tailwind": "admin-bg"
+      }
+    },
+    "typographyMeta": {
+      "body": { "displayName": "Body", "purpose": "Default UI copy, table cells, descriptions." },
+      "title": { "displayName": "Page Title", "purpose": "PageHeader h1 only." },
+      "label": { "displayName": "Label", "purpose": "Field labels, table headers, metadata keys." },
+      "data": { "displayName": "Data", "purpose": "Monospace refs; tabular stat values use sans + tabular-nums." }
+    },
+    "shadows": [
+      {
+        "name": "hover-sm",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Stat card hover only."
+      },
+      {
+        "name": "modal-xl",
+        "value": "0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)",
+        "purpose": "Login card and dialog panels."
+      }
+    ],
+    "motion": [
+      {
+        "name": "duration-standard",
+        "value": "200ms",
+        "purpose": "Hover, border, and background transitions."
+      },
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Default easing for state transitions."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "lg", "value": "1024px" }
+    ],
+    "zIndex": [
+      { "name": "modal", "value": "50" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action per section — approve, submit login, verify setoran.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Setujui</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 8px 14px; font-family: system-ui, sans-serif; font-size: 12px; font-weight: 600; color: #fff; background: oklch(0.52 0.13 155); border: none; border-radius: 8px; cursor: pointer; transition: background 200ms cubic-bezier(0.4,0,0.2,1); } .ds-btn-primary:hover { background: oklch(0.46 0.13 155); } .ds-btn-primary:focus-visible { outline: 2px solid oklch(0.52 0.13 155); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Secondary actions — cancel, navigation links styled as buttons.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\">Batal</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; min-height: 36px; padding: 8px 16px; font-family: system-ui, sans-serif; font-size: 14px; font-weight: 500; color: oklch(0.22 0.022 252); background: #fff; border: 1px solid oklch(0.9 0.008 250); border-radius: 8px; cursor: pointer; transition: background 200ms; } .ds-btn-secondary:hover { background: oklch(0.975 0.004 250); } .ds-btn-secondary:focus-visible { outline: 2px solid oklch(0.52 0.13 155); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Login and form fields.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">NIK</span><input class=\"ds-input\" type=\"text\" placeholder=\"16 digit NIK\" /></label>",
+      "css": ".ds-field { display: block; } .ds-field-label { display: block; margin-bottom: 6px; font-family: system-ui, sans-serif; font-size: 14px; font-weight: 500; color: oklch(0.22 0.022 252); } .ds-input { width: 100%; min-height: 44px; padding: 10px 14px; font-size: 14px; color: oklch(0.22 0.022 252); background: #fff; border: 1px solid oklch(0.9 0.008 250); border-radius: 8px; outline: none; transition: border-color 200ms, box-shadow 200ms; } .ds-input:focus { border-color: oklch(0.52 0.13 155); box-shadow: 0 0 0 2px oklch(0.95 0.03 155); }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "description": "Row and card status — always dot + label.",
+      "html": "<span class=\"ds-badge ds-badge-warning\"><span class=\"ds-badge-dot\"></span>Menunggu</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 12px; font-weight: 500; border-radius: 6px; } .ds-badge-warning { background: #fffbeb; color: #b45309; } .ds-badge-dot { width: 6px; height: 6px; border-radius: 9999px; background: #f59e0b; }"
+    },
+    {
+      "name": "Stat Card",
+      "kind": "card",
+      "description": "Dashboard metric linking to detail page.",
+      "html": "<a href=\"#\" class=\"ds-stat-card\"><p class=\"ds-stat-label\">Setoran menunggu</p><p class=\"ds-stat-value\">12</p></a>",
+      "css": ".ds-stat-card { display: block; padding: 16px; background: #fff; border: 1px solid oklch(0.9 0.008 250); border-radius: 12px; text-decoration: none; transition: border-color 200ms, box-shadow 200ms; } .ds-stat-card:hover { border-color: oklch(0.52 0.13 155 / 0.4); box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); } .ds-stat-label { margin: 0; font-size: 14px; color: oklch(0.48 0.018 252); } .ds-stat-value { margin: 4px 0 0; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: #b45309; }"
+    },
+    {
+      "name": "Sidebar Nav Link",
+      "kind": "nav",
+      "description": "Desktop admin sidebar navigation item.",
+      "html": "<a href=\"#\" class=\"ds-nav-link ds-nav-active\" aria-current=\"page\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/></svg>Ringkasan</a>",
+      "css": ".ds-nav-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 14px; font-weight: 500; color: oklch(0.72 0.02 250); text-decoration: none; border-radius: 8px; transition: background 200ms, color 200ms; } .ds-nav-link:hover { background: rgb(255 255 255 / 0.08); color: #fff; } .ds-nav-active { background: rgb(255 255 255 / 0.12); color: #fff; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Counter Ledger",
+    "overview": "The admin experience should feel like a cooperative treasurer's counter book brought into software: cool slate structure, one confident emerald accent for primary actions, numbers you can scan in seconds.",
+    "keyCharacteristics": [
+      "Restrained color: tinted cool neutrals + emerald accent on ≤10% of screen",
+      "Single sans family (Geist Sans) for admin UI",
+      "Tonal layering over shadows",
+      "Shared primitives in components/admin/",
+      "Light-only color scheme"
+    ],
+    "rules": [
+      {
+        "name": "The One Accent Rule",
+        "body": "Emerald appears on primary actions, active nav selection, and focus outlines only.",
+        "section": "colors"
+      },
+      {
+        "name": "The Token-Only Rule",
+        "body": "Admin screens use admin-* Tailwind tokens from globals.css. No raw hex in new admin components.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed Scale Rule",
+        "body": "Admin headings use fixed rem sizes. No clamp() display type in admin.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "No drop shadows on resting cards. Hover may add shadow-sm; modals use shadow-xl.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do read PRODUCT.md and DESIGN.md before admin UI work.",
+      "Do use shared components from components/admin/.",
+      "Do provide LoadingBlock skeletons and meaningful empty states.",
+      "Do use SVG icons from components/admin/icons.tsx."
+    ],
+    "donts": [
+      "Don't use emoji as navigation or action icons.",
+      "Don't add gradient headers on admin surfaces.",
+      "Don't use tiny uppercase tracked eyebrows on metric labels.",
+      "Don't mix map StatTile patterns into admin."
+    ]
+  }
+}
