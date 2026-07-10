@@ -1,36 +1,115 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kop-hub Main Web
 
-## Getting Started
+Next.js frontend for **Kop-hub Madani**: a public cooperative supply/demand map and an **admin dashboard** for operators to verify member deposits (setoran), view inventory, and manage cooperative data via [main-api](https://github.com/Kop-hub-madani/main-api).
 
-First, run the development server:
+## Features
+
+- **Public map** (`/`) — interactive Leaflet map of koperasi, demand/supply layers, shipments
+- **Admin dashboard** (`/admin/*`) — operator login, pending setoran verification, inventaris, riwayat barang masuk, profil koperasi
+- **Design system** — documented tokens and shared components under `components/admin/`
+
+## Quick start (local)
+
+You need **main-api** running (see [main-api local dev](https://github.com/Kop-hub-madani/main-api/blob/cursor/kop-hub-fastapi-ai-api/docs/LOCAL_DEV.md)).
 
 ```bash
+# Terminal 1 — API (from main-api repo, after Docker + seed)
+cd main-api
+docker compose -f docker-compose.dev.yml up -d
+# ... seed + uvicorn (see main-api docs)
+
+# Terminal 2 — Web
+cd main-web
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| URL | Description |
+|-----|-------------|
+| http://localhost:3000 | Public map |
+| http://localhost:3000/admin/login | Operator login |
+| http://localhost:8000/docs | API Swagger (main-api) |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Local test login** (after `seed_local_dev.py`):
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Field | Value |
+|-------|--------|
+| Kode koperasi | `KOP-TEST00000001` |
+| NIK | `3201010101010001` |
+| Password | `rahasia123` |
 
-## Learn More
+Full setup: **[docs/LOCAL_DEV.md](./docs/LOCAL_DEV.md)**
 
-To learn more about Next.js, take a look at the following resources:
+## Environment
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8000` | main-api base URL |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Create `.env.local` to override:
 
-## Deploy on Vercel
+```env
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```text
+app/
+  page.tsx              # Public map
+  admin/                # Operator dashboard (auth required)
+    login/
+    setoran/
+    inventaris/
+    ...
+components/
+  admin/                # Shared admin UI (shell, tables, badges, …)
+lib/
+  api/                  # API client, auth, session, types
+middleware.ts           # Server-side admin auth redirect
+design-system/          # Design tokens docs for contributors
+PRODUCT.md              # Product context
+DESIGN.md               # Visual design system
+```
+
+## Scripts
+
+```bash
+npm run dev      # Development server
+npm run build    # Production build
+npm run start    # Start production server
+npm run lint     # ESLint
+```
+
+## Authentication
+
+- Operators log in with **kode koperasi**, **NIK**, and **password** (main-api JWT).
+- Session: `sessionStorage` + cookie for middleware.
+- `/admin/*` (except login) redirects to `/admin/login` when unauthenticated.
+- Map (`/`) remains public.
+
+## Documentation
+
+| Doc | Purpose |
+|-----|---------|
+| [docs/LOCAL_DEV.md](./docs/LOCAL_DEV.md) | Full local setup with main-api |
+| [PRODUCT.md](./PRODUCT.md) | Users, goals, anti-patterns |
+| [DESIGN.md](./DESIGN.md) | Colors, typography, components |
+| [design-system/MASTER.md](./design-system/MASTER.md) | Token reference for UI work |
+| [AGENTS.md](./AGENTS.md) | Rules for AI coding assistants |
+
+## Tech stack
+
+- [Next.js 16](https://nextjs.org) (App Router)
+- [React 19](https://react.dev)
+- [Tailwind CSS 4](https://tailwindcss.com)
+- [Leaflet](https://leafletjs.com) / react-leaflet (map)
+- [Geist](https://vercel.com/font) (typography)
+
+## Related repos
+
+- **[main-api](https://github.com/Kop-hub-madani/main-api)** — FastAPI backend, NLP/ComVis setoran, PostgreSQL
+
+## License
+
+Private — Kop-hub Madani hackathon project.

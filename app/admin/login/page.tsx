@@ -13,6 +13,15 @@ import {
 } from "@/lib/api/auth";
 import { IconStore } from "@/components/admin/icons";
 
+function getPostLoginPath(): string {
+  if (typeof window === "undefined") return "/admin";
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (next && next.startsWith("/admin") && next !== "/admin/login") {
+    return next;
+  }
+  return "/admin";
+}
+
 export default function AdminLoginPage() {
   const router = useRouter();
   const [nik, setNik] = useState("");
@@ -45,7 +54,7 @@ export default function AdminLoginPage() {
         return;
       }
 
-      router.replace("/admin");
+      router.replace(getPostLoginPath());
     } catch (err) {
       setError(
         err instanceof ApiError
