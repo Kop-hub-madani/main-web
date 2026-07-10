@@ -22,32 +22,38 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   if (rows.length === 0) {
     return (
-      <p className="py-8 text-center text-sm text-neutral-400">{emptyMessage}</p>
+      <div className="rounded-xl border border-dashed border-admin-border px-4 py-10 text-center">
+        <p className="text-sm text-admin-muted">{emptyMessage}</p>
+      </div>
     );
   }
 
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-xl border border-admin-border">
       <table className="w-full min-w-[480px] text-left text-sm">
         <thead>
-          <tr className="border-b border-neutral-200 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+          <tr className="border-b border-admin-border bg-admin-bg/80">
             {columns.map((col) => (
-              <th key={col.key} className={`px-3 py-2 ${col.className ?? ""}`}>
+              <th
+                key={col.key}
+                scope="col"
+                className={`px-4 py-2.5 text-xs font-medium text-admin-muted ${col.className ?? ""}`}
+              >
                 {col.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-admin-border bg-admin-surface">
           {rows.map((row) => (
             <tr
               key={rowKey(row)}
-              className="border-b border-neutral-100 last:border-0"
+              className="transition-colors duration-150 hover:bg-admin-bg/50"
             >
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={`px-3 py-2.5 text-neutral-800 ${col.className ?? ""}`}
+                  className={`px-4 py-3 text-admin-ink ${col.className ?? ""}`}
                 >
                   {col.render(row)}
                 </td>

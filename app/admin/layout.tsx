@@ -40,8 +40,11 @@ export default function AdminLayout({
 
   if (!checked) {
     return (
-      <div className="flex h-dvh items-center justify-center text-sm text-neutral-500">
-        Memuat…
+      <div className="flex h-dvh items-center justify-center bg-admin-bg">
+        <div className="flex items-center gap-2 text-sm text-admin-muted">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-admin-border border-t-admin-accent" />
+          Memuat…
+        </div>
       </div>
     );
   }
@@ -52,8 +55,11 @@ export default function AdminLayout({
 
   if (!session) {
     return (
-      <div className="flex h-dvh items-center justify-center text-sm text-neutral-500">
-        Memuat…
+      <div className="flex h-dvh items-center justify-center bg-admin-bg">
+        <div className="flex items-center gap-2 text-sm text-admin-muted">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-admin-border border-t-admin-accent" />
+          Memuat…
+        </div>
       </div>
     );
   }

@@ -6,6 +6,8 @@ import { getSession } from "@/lib/api/auth";
 import { listInventaris } from "@/lib/api/koperasi";
 import type { InventarisProduk } from "@/lib/api/types";
 import { DataTable } from "@/components/admin/DataTable";
+import { LoadingBlock } from "@/components/admin/LoadingBlock";
+import { PageHeader } from "@/components/admin/PageHeader";
 import { Pagination } from "@/components/admin/Pagination";
 
 const PAGE_SIZE = 50;
@@ -42,63 +44,64 @@ export default function InventarisPage() {
   }, [load]);
 
   return (
-    <section className="rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-sm">
-      <h2 className="text-sm font-bold text-neutral-800">📦 Inventaris produk</h2>
-      <p className="mt-0.5 text-xs text-neutral-500">
-        Stok tim (sumber: team) — diperbarui saat setoran disetujui.
-      </p>
+    <div className="space-y-6">
+      <PageHeader
+        title="Inventaris"
+        description="Stok tim — diperbarui otomatis saat setoran disetujui."
+      />
 
       {error && (
-        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+        <p
+          role="alert"
+          className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
           {error}
         </p>
       )}
 
-      <div className="mt-3">
-        {loading ? (
-          <p className="py-8 text-center text-sm text-neutral-400">Memuat…</p>
-        ) : (
-          <>
-            <DataTable
-              rows={rows}
-              rowKey={(r) => r.inventaris_ref}
-              emptyMessage="Belum ada data inventaris."
-              columns={[
-                {
-                  key: "produk",
-                  header: "Produk",
-                  render: (r) => r.nama_produk ?? r.produk_sample_id ?? "—",
-                },
-                {
-                  key: "stok",
-                  header: "Stok",
-                  className: "text-right tabular-nums",
-                  render: (r) =>
-                    r.stok != null ? r.stok.toLocaleString("id-ID") : "—",
-                },
-                {
-                  key: "barcode",
-                  header: "Barcode",
-                  render: (r) => r.kode_barcode ?? "—",
-                },
-                {
-                  key: "source",
-                  header: "Sumber",
-                  render: (r) => r.source ?? "—",
-                },
-              ]}
+      {loading ? (
+        <LoadingBlock variant="table" rows={6} />
+      ) : (
+        <>
+          <DataTable
+            rows={rows}
+            rowKey={(r) => r.inventaris_ref}
+            emptyMessage="Belum ada data inventaris."
+            columns={[
+              {
+                key: "produk",
+                header: "Produk",
+                render: (r) => r.nama_produk ?? r.produk_sample_id ?? "—",
+              },
+              {
+                key: "stok",
+                header: "Stok",
+                className: "text-right tabular-nums font-medium",
+                render: (r) =>
+                  r.stok != null ? r.stok.toLocaleString("id-ID") : "—",
+              },
+              {
+                key: "barcode",
+                header: "Barcode",
+                render: (r) => r.kode_barcode ?? "—",
+              },
+              {
+                key: "source",
+                header: "Sumber",
+                render: (r) => r.source ?? "—",
+              },
+            ]}
+          />
+          {total > 0 && (
+            <Pagination
+              total={total}
+              limit={PAGE_SIZE}
+              offset={offset}
+              onChange={setOffset}
             />
-            {total > 0 && (
-              <Pagination
-                total={total}
-                limit={PAGE_SIZE}
-                offset={offset}
-                onChange={setOffset}
-              />
-            )}
-          </>
-        )}
-      </div>
-    </section>
+          )}
+        </>
+      )}
+    </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   sessionFromToken,
   setSession,
 } from "@/lib/api/auth";
+import { IconStore } from "@/components/admin/icons";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -57,24 +58,29 @@ export default function AdminLoginPage() {
   }
 
   const inputCls =
-    "w-full rounded-xl border border-neutral-300 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100";
+    "w-full min-h-11 rounded-lg border border-admin-border bg-white px-3.5 py-2.5 text-sm text-admin-ink outline-none transition focus:border-admin-accent focus:ring-2 focus:ring-admin-accent-subtle";
 
   return (
-    <div className="flex min-h-dvh flex-1 items-center justify-center bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-800 p-4">
+    <div className="flex min-h-dvh flex-1 items-center justify-center bg-admin-sidebar px-4 py-8">
       <div className="w-full max-w-sm">
-        <div className="mb-4 text-center text-white">
-          <div className="text-3xl">🏪</div>
-          <h1 className="mt-1 text-xl font-bold">Admin Koperasi</h1>
-          <p className="text-sm text-emerald-100">
+        <div className="mb-6 text-center text-white">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-admin-accent">
+            <IconStore className="h-6 w-6" />
+          </span>
+          <h1 className="mt-4 text-xl font-semibold tracking-tight">
+            Admin Koperasi
+          </h1>
+          <p className="mt-1 text-sm text-admin-sidebar-muted">
             Verifikasi setoran anggota koperasi
           </p>
         </div>
+
         <form
           onSubmit={submit}
-          className="space-y-3 rounded-2xl bg-white p-5 shadow-2xl"
+          className="space-y-4 rounded-2xl border border-admin-border bg-admin-surface p-6 shadow-xl"
         >
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-neutral-700">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium text-admin-ink">
               Kode koperasi
             </span>
             <input
@@ -83,12 +89,15 @@ export default function AdminLoginPage() {
               onChange={(e) => setKoperasiRef(e.target.value)}
               placeholder="KOP-XXXXXXXX"
               pattern="KOP-[A-Z0-9]+"
+              autoComplete="organization"
               autoFocus
               required
             />
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-neutral-700">NIK</span>
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium text-admin-ink">
+              NIK
+            </span>
             <input
               className={inputCls}
               value={nik}
@@ -96,11 +105,12 @@ export default function AdminLoginPage() {
               placeholder="16 digit NIK"
               pattern="\d{16}"
               inputMode="numeric"
+              autoComplete="username"
               required
             />
           </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-neutral-700">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-medium text-admin-ink">
               Password
             </span>
             <input
@@ -109,25 +119,40 @@ export default function AdminLoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••"
+              autoComplete="current-password"
               required
             />
           </label>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+
+          {error && (
+            <p
+              role="alert"
+              className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              {error}
+            </p>
+          )}
+
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:bg-neutral-300"
+            className="w-full min-h-11 cursor-pointer rounded-lg bg-admin-accent px-4 py-2.5 text-sm font-semibold text-white transition duration-200 hover:bg-admin-accent-hover disabled:cursor-not-allowed disabled:bg-neutral-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent"
           >
             {busy ? "Memproses…" : "Masuk"}
           </button>
-          <p className="text-center text-xs text-neutral-500">
+
+          <p className="text-center text-xs leading-relaxed text-admin-muted">
             Akun operator harus terdaftar sebagai pengurus atau karyawan
             koperasi.
           </p>
         </form>
-        <p className="mt-3 text-center text-xs text-emerald-100">
-          <Link href="/" className="hover:underline">
-            ← Kembali ke peta
+
+        <p className="mt-4 text-center text-sm text-admin-sidebar-muted">
+          <Link
+            href="/"
+            className="underline-offset-2 transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
+          >
+            Kembali ke peta
           </Link>
         </p>
       </div>

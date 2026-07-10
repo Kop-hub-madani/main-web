@@ -1,34 +1,81 @@
-const STATUS_MAP: Record<string, { label: string; cls: string }> = {
+const STATUS_MAP: Record<
+  string,
+  { label: string; dot: string; bg: string; text: string }
+> = {
   "Pending Review": {
     label: "Menunggu",
-    cls: "bg-amber-100 text-amber-700",
+    dot: "bg-amber-500",
+    bg: "bg-amber-50",
+    text: "text-amber-800",
   },
-  Approved: { label: "Disetujui", cls: "bg-emerald-100 text-emerald-700" },
-  Rejected: { label: "Ditolak", cls: "bg-red-100 text-red-600" },
+  Approved: {
+    label: "Disetujui",
+    dot: "bg-emerald-500",
+    bg: "bg-emerald-50",
+    text: "text-emerald-800",
+  },
+  Rejected: {
+    label: "Ditolak",
+    dot: "bg-red-500",
+    bg: "bg-red-50",
+    text: "text-red-700",
+  },
 };
 
-const AI_STATUS_MAP: Record<string, { label: string; cls: string }> = {
-  match: { label: "Cocok", cls: "bg-emerald-100 text-emerald-700" },
+const AI_STATUS_MAP: Record<
+  string,
+  { label: string; dot: string; bg: string; text: string }
+> = {
+  match: {
+    label: "Cocok",
+    dot: "bg-emerald-500",
+    bg: "bg-emerald-50",
+    text: "text-emerald-800",
+  },
   pending_review: {
     label: "Perlu review",
-    cls: "bg-amber-100 text-amber-700",
+    dot: "bg-amber-500",
+    bg: "bg-amber-50",
+    text: "text-amber-800",
   },
-  mismatch: { label: "Tidak cocok", cls: "bg-red-100 text-red-600" },
+  mismatch: {
+    label: "Tidak cocok",
+    dot: "bg-red-500",
+    bg: "bg-red-50",
+    text: "text-red-700",
+  },
 };
+
+function Badge({
+  label,
+  dot,
+  bg,
+  text,
+}: {
+  label: string;
+  dot: string;
+  bg: string;
+  text: string;
+}) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium ${bg} ${text}`}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden />
+      {label}
+    </span>
+  );
+}
 
 export function StatusBadge({ status }: { status: string | null | undefined }) {
   const key = status ?? "";
   const badge = STATUS_MAP[key] ?? {
     label: key || "—",
-    cls: "bg-neutral-100 text-neutral-600",
+    dot: "bg-neutral-400",
+    bg: "bg-neutral-100",
+    text: "text-neutral-600",
   };
-  return (
-    <span
-      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}
-    >
-      {badge.label}
-    </span>
-  );
+  return <Badge {...badge} />;
 }
 
 export function AiStatusBadge({
@@ -39,13 +86,9 @@ export function AiStatusBadge({
   const key = status ?? "";
   const badge = AI_STATUS_MAP[key] ?? {
     label: key || "—",
-    cls: "bg-neutral-100 text-neutral-600",
+    dot: "bg-neutral-400",
+    bg: "bg-neutral-100",
+    text: "text-neutral-600",
   };
-  return (
-    <span
-      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}
-    >
-      {badge.label}
-    </span>
-  );
+  return <Badge {...badge} />;
 }

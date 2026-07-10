@@ -6,6 +6,8 @@ import { getSession } from "@/lib/api/auth";
 import { getProfil } from "@/lib/api/koperasi";
 import type { ProfilKoperasi } from "@/lib/api/types";
 import { formatDate } from "@/lib/api/utils";
+import { LoadingBlock } from "@/components/admin/LoadingBlock";
+import { PageHeader } from "@/components/admin/PageHeader";
 
 function Field({
   label,
@@ -15,11 +17,9 @@ function Field({
   value: string | number | null | undefined;
 }) {
   return (
-    <div>
-      <dt className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
-        {label}
-      </dt>
-      <dd className="mt-0.5 text-sm text-neutral-800">
+    <div className="rounded-lg border border-admin-border bg-admin-bg/50 px-4 py-3">
+      <dt className="text-xs font-medium text-admin-muted">{label}</dt>
+      <dd className="mt-1 text-sm text-admin-ink">
         {value != null && value !== "" ? String(value) : "—"}
       </dd>
     </div>
@@ -49,24 +49,37 @@ export default function ProfilPage() {
 
   if (loading) {
     return (
-      <p className="py-8 text-center text-sm text-neutral-400">Memuat…</p>
+      <div className="space-y-6">
+        <PageHeader title="Profil koperasi" />
+        <LoadingBlock variant="text" />
+      </div>
     );
   }
 
   if (error) {
     return (
-      <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-        {error}
-      </p>
+      <div className="space-y-6">
+        <PageHeader title="Profil koperasi" />
+        <p
+          role="alert"
+          className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {error}
+        </p>
+      </div>
     );
   }
 
   if (!profil) return null;
 
   return (
-    <section className="rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-sm">
-      <h2 className="text-sm font-bold text-neutral-800">🏪 Profil koperasi</h2>
-      <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+    <div className="space-y-6">
+      <PageHeader
+        title="Profil koperasi"
+        description={profil.nama_koperasi ?? profil.koperasi_ref}
+      />
+
+      <dl className="grid gap-3 sm:grid-cols-2">
         <Field label="Kode koperasi" value={profil.koperasi_ref} />
         <Field label="Nama koperasi" value={profil.nama_koperasi} />
         <Field label="Status registrasi" value={profil.status_registrasi} />
@@ -89,16 +102,17 @@ export default function ProfilPage() {
         <Field label="Dibuat" value={formatDate(profil.dibuat_pada)} />
         <Field label="Diperbarui" value={formatDate(profil.diperbarui_pada)} />
       </dl>
+
       {profil.tentang_koperasi && (
-        <div className="mt-4 rounded-xl bg-neutral-50 px-3 py-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+        <div className="rounded-xl border border-admin-border bg-admin-surface p-5">
+          <h2 className="text-sm font-semibold text-admin-ink">
             Tentang koperasi
-          </p>
-          <p className="mt-1 text-sm text-neutral-700">
+          </h2>
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-admin-ink">
             {profil.tentang_koperasi}
           </p>
         </div>
       )}
-    </section>
+    </div>
   );
 }
