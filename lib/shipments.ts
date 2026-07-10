@@ -1,10 +1,10 @@
-import type { Koperasi, Shipment } from "./types";
+import type { KoperasiLike, Shipment } from "./types";
 import { haversineKm } from "./geo";
 
 export interface ShipmentView {
   shipment: Shipment;
-  from: Koperasi;
-  to: Koperasi;
+  from: KoperasiLike;
+  to: KoperasiLike;
   /** Progres perjalanan 0..1 */
   t: number;
   arrived: boolean;
@@ -64,7 +64,7 @@ function alongRoute(
 
 export function resolveShipments(
   shipments: Shipment[],
-  koperasi: Koperasi[],
+  koperasi: KoperasiLike[],
   now: number
 ): ShipmentView[] {
   const byId = new Map(koperasi.map((k) => [k.id, k]));

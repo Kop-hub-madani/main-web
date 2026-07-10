@@ -75,6 +75,24 @@ textarea::placeholder {
   border-color: #0ca30c;
 }
 
+/* Koperasi yang pasokannya defisit / mendekati defisit — diwarnai "demand" */
+.kop-marker.kop-warning {
+  border-color: #d97706;
+}
+
+.kop-marker.kop-deficit {
+  border-color: #e34948;
+  box-shadow: 0 0 0 4px rgba(227, 73, 72, 0.25), 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.kop-marker .kop-badge-alert {
+  background: #e34948;
+}
+
+.kop-marker.kop-warning .kop-badge-alert {
+  background: #d97706;
+}
+
 .kop-badge {
   position: absolute;
   right: -4px;
@@ -89,6 +107,28 @@ textarea::placeholder {
   color: #ffffff;
   background: #0ca30c;
   border-radius: 9999px;
+}
+
+/* Cluster koperasi resmi — selaraskan dengan warna hijau .kop-marker.kop-verified.
+   Pakai selector .leaflet-container agar menang dari MarkerCluster.Default.css
+   yang di-import belakangan. */
+.leaflet-container .marker-cluster-small {
+  background-color: rgba(27, 175, 122, 0.25);
+}
+.leaflet-container .marker-cluster-small div {
+  background-color: rgba(27, 175, 122, 0.6);
+}
+.leaflet-container .marker-cluster-medium,
+.leaflet-container .marker-cluster-large {
+  background-color: rgba(13, 122, 83, 0.22);
+}
+.leaflet-container .marker-cluster-medium div,
+.leaflet-container .marker-cluster-large div {
+  background-color: rgba(13, 122, 83, 0.6);
+}
+.marker-cluster span {
+  font-weight: 700;
+  color: #ffffff;
 }
 
 .fb-marker {

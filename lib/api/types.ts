@@ -80,6 +80,58 @@ export interface ProfilKoperasi {
   diperbarui_pada: string | null;
 }
 
+export interface KoperasiWilayah {
+  koperasi_ref: string;
+  kode_wilayah: string | null;
+  provinsi: string | null;
+  kab_kota: string | null;
+  kecamatan: string | null;
+  desa_kelurahan: string | null;
+  dibuat_pada: string | null;
+  diperbarui_pada: string | null;
+}
+
+export interface ProdukSupplyDemand {
+  produk_sample_id: string | null;
+  nama_produk: string | null;
+  unit: string | null;
+  stok: number;
+  total_masuk: number;
+  total_keluar: number;
+  surplus: number;
+  status: "surplus" | "defisit" | "seimbang";
+  is_komoditas_desa: boolean;
+  nilai_potensi_desa: number | null;
+}
+
+export interface ReferensiKomoditasDesa {
+  komoditas_ref: string;
+  kode_wilayah: string | null;
+  nama_komoditas: string | null;
+  luas_area: string | null;
+  volume: string | null;
+  jumlah_sdm_terlibat: number | null;
+  nilai_potensi_desa: number | null;
+  dibuat_pada: string | null;
+  diperbarui_pada: string | null;
+}
+
+export interface SupplyDemandSummary {
+  wilayah: KoperasiWilayah[];
+  total_produk: number;
+  top_surplus: ProdukSupplyDemand[];
+  top_demand: ProdukSupplyDemand[];
+  komoditas_desa: ReferensiKomoditasDesa[];
+}
+
+export interface ProfilKoperasiPublic extends ProfilKoperasi {
+  supply_demand: SupplyDemandSummary | null;
+}
+
+export interface SupplyDemandKoperasi extends SupplyDemandSummary {
+  koperasi: ProfilKoperasi;
+}
+
 export interface InventarisProduk {
   inventaris_ref: string;
   produk_sample_id: string | null;

@@ -1,4 +1,5 @@
 import type { AppData, EntityKind } from "./types";
+import type { PublicKoperasiMarker } from "./api/koperasi";
 
 /** Kata sambung / basa-basi yang diabaikan saat mencari. */
 const STOPWORDS = new Set([
@@ -43,7 +44,11 @@ function tokenize(q: string): string[] {
  * intent = supply, kata kunci = "ikan" (dicocokkan ke nama barang,
  * kategori, produk koperasi, dan kontributor).
  */
-export function searchEntities(query: string, data: AppData): SearchResult[] {
+export function searchEntities(
+  query: string,
+  data: AppData,
+  publicKoperasi: PublicKoperasiMarker[] = []
+): SearchResult[] {
   const tokens = tokenize(query);
   if (tokens.length === 0) return [];
 
@@ -79,6 +84,25 @@ export function searchEntities(query: string, data: AppData): SearchResult[] {
           id: k.id,
           label: k.name,
           sub: `${k.category}${k.verified ? " · ✓ terverifikasi" : ""}`,
+          lat: k.lat,
+          lng: k.lng,
+          score: score + (kindFilter === "koperasi" ? 1 : 0),
+        });
+      }
+    }
+    for (const k of publicKoperasi) {
+      const hay = `${k.name} ${k.category ?? ""} ${k.form ?? ""} ${
+        k.address ?? ""
+      }`.toLowerCase();
+      const score = scoreOf(hay);
+      if (score > 0) {
+        results.push({
+          kind: "koperasi",
+          id: k.ref,
+          label: k.name,
+          sub: `${k.category ?? "Koperasi"}${
+            k.status === "Approved" ? " · ✓ resmi" : ""
+          }`,
           lat: k.lat,
           lng: k.lng,
           score: score + (kindFilter === "koperasi" ? 1 : 0),

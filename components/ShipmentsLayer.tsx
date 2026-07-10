@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { Marker, Polyline, Popup } from "react-leaflet";
 import L from "leaflet";
-import type { Koperasi, Shipment } from "@/lib/types";
+import type { KoperasiLike, Shipment } from "@/lib/types";
 import { resolveShipments, formatRemaining } from "@/lib/shipments";
 
 const ROUTE_COLOR = "#eb6834";
@@ -22,7 +22,7 @@ function truckIcon(arrived: boolean) {
 
 interface ShipmentsLayerProps {
   shipments: Shipment[];
-  koperasi: Koperasi[];
+  koperasi: KoperasiLike[];
   onRemove: (id: string) => void;
 }
 

@@ -31,6 +31,18 @@ export interface Koperasi {
   createdAt: number;
 }
 
+/**
+ * Bentuk minimal koperasi yang cukup untuk pencocokan jarak, pengiriman,
+ * dan pencarian — dipenuhi baik oleh koperasi lokal (`Koperasi`) maupun
+ * koperasi resmi dari API publik (`PublicKoperasiMarker`).
+ */
+export interface KoperasiLike {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+}
+
 export type VerifyStatus = "pending" | "approved" | "rejected";
 
 export interface FeedbackPoint {

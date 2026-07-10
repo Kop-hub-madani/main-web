@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -14,14 +14,26 @@ import {
   useMap,
   useMapEvents,
 } from "react-leaflet";
+import MarkerClusterGroup from "react-leaflet-cluster";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { AppData, EntityKind, FeedbackPoint, Koperasi } from "@/lib/types";
+import "leaflet.markercluster/dist/MarkerCluster.css";
+import "leaflet.markercluster/dist/MarkerCluster.Default.css";
+import type { AppData, EntityKind, KoperasiLike } from "@/lib/types";
 import type { DemandMatch } from "@/lib/geo";
 import type { Basemap } from "@/lib/basemaps";
+import type {
+  PublicKoperasiMarker,
+  SupplyDemandVerdict,
+} from "@/lib/api/koperasi";
 import { MAP_CENTER, MAP_ZOOM } from "@/lib/store";
 import HeatmapLayer from "./HeatmapLayer";
 import ShipmentsLayer from "./ShipmentsLayer";
+import type { NewShipment } from "./ShipmentPanel";
+import { koperasiIcon, feedbackIcon, type KopMarkerTone } from "./map/icons";
+import KoperasiPopup from "./map/KoperasiPopup";
+import PublicKoperasiPopup from "./map/PublicKoperasiPopup";
+import FeedbackPopup from "./map/FeedbackPopup";
 
 export type HeatMode = "none" | "demand" | "supply";
 
@@ -31,6 +43,7 @@ export interface LayerToggles {
   supply: boolean;
   connections: boolean;
   zones: boolean;
+  publicKoperasi: boolean;
 }
 
 export interface FocusTarget {
@@ -47,9 +60,20 @@ interface MapViewProps {
   addMode: EntityKind | null;
   focus: FocusTarget | null;
   baseMap: Basemap;
+  publicKoperasi: PublicKoperasiMarker[];
+  koperasiOptions: KoperasiLike[];
+  sdVerdicts: Record<string, SupplyDemandVerdict>;
+  onSdVerdict: (ref: string, verdict: SupplyDemandVerdict) => void;
   onPickLocation: (lat: number, lng: number) => void;
   onDelete: (kind: EntityKind, id: string) => void;
+  onCreateShipment: (s: NewShipment) => void;
   onRemoveShipment: (id: string) => void;
+}
+
+function verdictTone(verdict: SupplyDemandVerdict | undefined): KopMarkerTone {
+  if (verdict === "defisit") return "defisit";
+  if (verdict === "mendekati") return "mendekati";
+  return "default";
 }
 
 const DEMAND_COLOR = "#e34948";
@@ -96,30 +120,6 @@ function capsulePolygon(
   return [offset(a, 1), offset(b, 1), offset(b, -1), offset(a, -1)];
 }
 
-function koperasiIcon(verified: boolean) {
-  return L.divIcon({
-    className: "",
-    html: `<div class="kop-marker${verified ? " kop-verified" : ""}">🏪${
-      verified ? '<span class="kop-badge">✓</span>' : ""
-    }</div>`,
-    iconSize: [38, 38],
-    iconAnchor: [19, 19],
-    popupAnchor: [0, -20],
-  });
-}
-
-function feedbackIcon(kind: "demand" | "supply") {
-  const color = kind === "demand" ? DEMAND_COLOR : SUPPLY_COLOR;
-  const letter = kind === "demand" ? "D" : "S";
-  return L.divIcon({
-    className: "",
-    html: `<div class="fb-marker" style="background:${color}">${letter}</div>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
-    popupAnchor: [0, -14],
-  });
-}
-
 function ClickCatcher({
   active,
   onPick,
@@ -150,98 +150,21 @@ function FlyToFocus({ focus }: { focus: FocusTarget | null }) {
   return null;
 }
 
-function KoperasiPopup({
-  k,
-  onDelete,
+/** Sekali saja: zoom-to-fit ke sebaran koperasi resmi begitu data selesai dimuat. */
+function FitToPublicKoperasi({
+  points,
 }: {
-  k: Koperasi;
-  onDelete: () => void;
+  points: PublicKoperasiMarker[];
 }) {
-  return (
-    <div className="min-w-52 text-[13px] leading-snug">
-      <div className="flex items-center gap-1.5 font-semibold text-sm">
-        <span>{k.name}</span>
-        {k.verified ? (
-          <span className="rounded-full bg-emerald-100 px-1.5 py-px text-[11px] font-medium text-emerald-700">
-            ✓ Terverifikasi
-          </span>
-        ) : (
-          <span className="rounded-full bg-amber-100 px-1.5 py-px text-[11px] font-medium text-amber-700">
-            Belum verifikasi
-          </span>
-        )}
-      </div>
-      <div className="mt-1 text-neutral-600">Kategori: {k.category}</div>
-      {k.products.length > 0 && (
-        <div className="mt-1">
-          <div className="font-medium">Produk desa:</div>
-          <ul className="ml-4 list-disc">
-            {k.products.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {k.phone && <div className="mt-1 text-neutral-600">📞 {k.phone}</div>}
-      {k.notes && <div className="mt-1 italic text-neutral-500">{k.notes}</div>}
-      <button
-        onClick={onDelete}
-        className="mt-2 rounded border border-red-200 px-2 py-0.5 text-[11px] text-red-600 hover:bg-red-50"
-      >
-        Hapus
-      </button>
-    </div>
-  );
-}
-
-function FeedbackPopup({
-  f,
-  match,
-  onDelete,
-}: {
-  f: FeedbackPoint;
-  match?: DemandMatch;
-  onDelete: () => void;
-}) {
-  const isDemand = f.kind === "demand";
-  return (
-    <div className="min-w-52 text-[13px] leading-snug">
-      <div className="font-semibold text-sm">
-        {isDemand ? "🔴 Demand (kebutuhan)" : "🟢 Supply (pasokan)"}
-      </div>
-      <div
-        className={`mt-0.5 inline-block rounded-full px-1.5 py-px text-[11px] font-medium ${
-          f.status === "approved"
-            ? "bg-emerald-100 text-emerald-700"
-            : "bg-amber-100 text-amber-700"
-        }`}
-      >
-        {f.status === "approved"
-          ? "✓ Terverifikasi admin"
-          : "⏳ Menunggu verifikasi admin"}
-      </div>
-      <div className="mt-1">
-        <span className="font-medium">{f.item}</span> — {f.qty} {f.unit}
-      </div>
-      <div className="text-neutral-600">Kategori: {f.category}</div>
-      {f.contributor && (
-        <div className="text-neutral-600">Oleh: {f.contributor}</div>
-      )}
-      {f.notes && <div className="mt-1 italic text-neutral-500">{f.notes}</div>}
-      {isDemand && match && (
-        <div className="mt-1.5 rounded bg-blue-50 px-2 py-1 text-[12px] text-blue-800">
-          🏪 Koperasi terdekat: <b>{match.koperasi.name}</b> (
-          {match.distanceKm.toFixed(2)} km)
-        </div>
-      )}
-      <button
-        onClick={onDelete}
-        className="mt-2 rounded border border-red-200 px-2 py-0.5 text-[11px] text-red-600 hover:bg-red-50"
-      >
-        Hapus
-      </button>
-    </div>
-  );
+  const map = useMap();
+  const didFit = useRef(false);
+  useEffect(() => {
+    if (didFit.current || points.length === 0) return;
+    didFit.current = true;
+    const bounds = L.latLngBounds(points.map((p) => [p.lat, p.lng]));
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
+  }, [points, map]);
+  return null;
 }
 
 export default function MapView({
@@ -252,8 +175,13 @@ export default function MapView({
   addMode,
   focus,
   baseMap,
+  publicKoperasi,
+  koperasiOptions,
+  sdVerdicts,
+  onSdVerdict,
   onPickLocation,
   onDelete,
+  onCreateShipment,
   onRemoveShipment,
 }: MapViewProps) {
   const matchByDemandId = useMemo(() => {
@@ -296,6 +224,7 @@ export default function MapView({
       <ScaleControl position="bottomleft" />
       <ClickCatcher active={addMode !== null} onPick={onPickLocation} />
       <FlyToFocus focus={focus} />
+      <FitToPublicKoperasi points={publicKoperasi} />
 
       {/* Zona demand: latar merah di area antara demand dan koperasi terdekat */}
       {layers.zones &&
@@ -369,7 +298,7 @@ export default function MapView({
       {/* Pengiriman antar koperasi (truk bergerak) */}
       <ShipmentsLayer
         shipments={data.shipments}
-        koperasi={data.koperasi}
+        koperasi={koperasiOptions}
         onRemove={onRemoveShipment}
       />
 
@@ -385,6 +314,56 @@ export default function MapView({
             </Popup>
           </Marker>
         ))}
+
+      {/* Zona merah koperasi yang pasokannya defisit / mendekati defisit */}
+      {layers.zones &&
+        publicKoperasi
+          .filter((k) => {
+            const v = sdVerdicts[k.ref];
+            return v === "defisit" || v === "mendekati";
+          })
+          .map((k) => {
+            const deficit = sdVerdicts[k.ref] === "defisit";
+            return (
+              <Circle
+                key={`sd-zone-${k.ref}`}
+                center={[k.lat, k.lng]}
+                radius={deficit ? 500 : 350}
+                pathOptions={{
+                  color: deficit ? "#e34948" : "#d97706",
+                  weight: 1.5,
+                  opacity: deficit ? 0.7 : 0.5,
+                  dashArray: "4 6",
+                  fillColor: deficit ? "#e34948" : "#d97706",
+                  fillOpacity: deficit ? 0.18 : 0.1,
+                }}
+              />
+            );
+          })}
+
+      {layers.publicKoperasi && (
+        <MarkerClusterGroup chunkedLoading maxClusterRadius={60}>
+          {publicKoperasi.map((k) => (
+            <Marker
+              key={k.ref}
+              position={[k.lat, k.lng]}
+              icon={koperasiIcon(
+                k.status === "Approved",
+                verdictTone(sdVerdicts[k.ref])
+              )}
+            >
+              <Popup>
+                <PublicKoperasiPopup
+                  k={k}
+                  allKoperasi={publicKoperasi}
+                  onVerdict={onSdVerdict}
+                  onCreateShipment={onCreateShipment}
+                />
+              </Popup>
+            </Marker>
+          ))}
+        </MarkerClusterGroup>
+      )}
 
       {data.feedback
         .filter((f) =>

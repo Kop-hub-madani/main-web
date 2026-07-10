@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { AppData } from "@/lib/types";
 import { searchEntities, type SearchResult } from "@/lib/search";
+import type { PublicKoperasiMarker } from "@/lib/api/koperasi";
 import type { FocusTarget } from "./MapView";
 
 const KIND_BADGE: Record<
@@ -22,17 +23,22 @@ const SUGGESTIONS = [
 
 interface SearchBarProps {
   data: AppData;
+  publicKoperasi: PublicKoperasiMarker[];
   onFocus: (target: FocusTarget) => void;
 }
 
-export default function SearchBar({ data, onFocus }: SearchBarProps) {
+export default function SearchBar({
+  data,
+  publicKoperasi,
+  onFocus,
+}: SearchBarProps) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const results = useMemo(
-    () => (query.trim() ? searchEntities(query, data) : []),
-    [query, data]
+    () => (query.trim() ? searchEntities(query, data, publicKoperasi) : []),
+    [query, data, publicKoperasi]
   );
 
   function pick(r: SearchResult) {

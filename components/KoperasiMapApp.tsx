@@ -2,12 +2,24 @@
 
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import type { AppData, EntityKind, FeedbackPoint, Koperasi } from "@/lib/types";
+import type {
+  AppData,
+  EntityKind,
+  FeedbackPoint,
+  Koperasi,
+  KoperasiLike,
+} from "@/lib/types";
 import { loadData, saveData, resetData, newId } from "@/lib/store";
 import type { NewShipment } from "./ShipmentPanel";
 import { matchDemandToKoperasi } from "@/lib/geo";
 import { BASEMAPS, type Basemap } from "@/lib/basemaps";
 import { fetchRoute } from "@/lib/route";
+import {
+  listAllPublicKoperasi,
+  toPublicKoperasiMarkers,
+  type PublicKoperasiMarker,
+  type SupplyDemandVerdict,
+} from "@/lib/api/koperasi";
 import type { HeatMode, LayerToggles, FocusTarget } from "./MapView";
 import Sidebar from "./Sidebar";
 import AddModal from "./AddModal";
@@ -32,7 +44,16 @@ export default function KoperasiMapApp() {
     supply: true,
     connections: true,
     zones: true,
+    publicKoperasi: true,
   });
+  const [publicKoperasi, setPublicKoperasi] = useState<PublicKoperasiMarker[]>(
+    []
+  );
+  const [publicKoperasiLoading, setPublicKoperasiLoading] = useState(true);
+  // Verdict kecukupan pasokan per koperasi (terisi saat popup koperasi dibuka).
+  const [sdVerdicts, setSdVerdicts] = useState<
+    Record<string, SupplyDemandVerdict>
+  >({});
   const [heatMode, setHeatMode] = useState<HeatMode>("none");
   const [addMode, setAddMode] = useState<EntityKind | null>(null);
   const [pendingLocation, setPendingLocation] = useState<{
@@ -52,6 +73,36 @@ export default function KoperasiMapApp() {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    listAllPublicKoperasi()
+      .then((items) => {
+        if (!cancelled) setPublicKoperasi(toPublicKoperasiMarkers(items));
+      })
+      .catch((err) => {
+        console.error("Gagal memuat data koperasi publik:", err);
+      })
+      .finally(() => {
+        if (!cancelled) setPublicKoperasiLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Gabungan koperasi resmi (API) + koperasi tambahan lokal, dipakai untuk
+  // pencocokan demand, dropdown pengiriman, dan pencarian.
+  const koperasiOptions: KoperasiLike[] = useMemo(() => {
+    const local: KoperasiLike[] = data?.koperasi ?? [];
+    const remote: KoperasiLike[] = publicKoperasi.map((k) => ({
+      id: k.ref,
+      name: k.name,
+      lat: k.lat,
+      lng: k.lng,
+    }));
+    return [...local, ...remote];
+  }, [data?.koperasi, publicKoperasi]);
+
   // Laporan yang ditolak admin tidak tampil di peta & statistik.
   const viewData = useMemo(
     () =>
@@ -66,10 +117,8 @@ export default function KoperasiMapApp() {
 
   const matches = useMemo(
     () =>
-      viewData
-        ? matchDemandToKoperasi(viewData.feedback, viewData.koperasi)
-        : [],
-    [viewData]
+      viewData ? matchDemandToKoperasi(viewData.feedback, koperasiOptions) : [],
+    [viewData, koperasiOptions]
   );
 
   function update(next: AppData) {
@@ -95,8 +144,10 @@ export default function KoperasiMapApp() {
 
   async function handleCreateShipment(s: NewShipment) {
     if (!data) return;
-    const from = data.koperasi.find((k) => k.id === s.fromKoperasiId);
-    const to = data.koperasi.find((k) => k.id === s.toKoperasiId);
+    // Cari di gabungan koperasi lokal + resmi (API) supaya truk juga bisa
+    // jalan antar koperasi resmi (rekomendasi distribusi dari popup peta).
+    const from = koperasiOptions.find((k) => k.id === s.fromKoperasiId);
+    const to = koperasiOptions.find((k) => k.id === s.toKoperasiId);
     if (!from || !to) return;
     // Rute jalan asli via OSRM; truk baru berangkat setelah rute didapat
     // (fetchRoute punya fallback garis lurus kalau gagal).
@@ -156,8 +207,17 @@ export default function KoperasiMapApp() {
           addMode={addMode}
           focus={focus}
           baseMap={baseMap}
+          publicKoperasi={publicKoperasi}
+          koperasiOptions={koperasiOptions}
+          sdVerdicts={sdVerdicts}
+          onSdVerdict={(ref, verdict) =>
+            setSdVerdicts((prev) =>
+              prev[ref] === verdict ? prev : { ...prev, [ref]: verdict }
+            )
+          }
           onPickLocation={(lat, lng) => setPendingLocation({ lat, lng })}
           onDelete={handleDelete}
+          onCreateShipment={handleCreateShipment}
           onRemoveShipment={handleRemoveShipment}
         />
       </div>
@@ -169,13 +229,20 @@ export default function KoperasiMapApp() {
 
       {/* Search bar bawah */}
       <div className="pointer-events-none absolute bottom-6 left-1/2 z-[1000] -translate-x-1/2">
-        <SearchBar data={viewData} onFocus={setFocus} />
+        <SearchBar
+          data={viewData}
+          publicKoperasi={publicKoperasi}
+          onFocus={setFocus}
+        />
       </div>
 
       <div className="pointer-events-none absolute left-4 top-4 z-[1000]">
         <Sidebar
           data={viewData}
           matches={matches}
+          publicKoperasi={publicKoperasi}
+          publicKoperasiLoading={publicKoperasiLoading}
+          koperasiOptions={koperasiOptions}
           layers={layers}
           heatMode={heatMode}
           addMode={addMode}
@@ -206,6 +273,12 @@ export default function KoperasiMapApp() {
               🏪
             </span>
             Koperasi (✓ terverifikasi)
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-[#e34948] bg-white text-[8px]">
+              🏪
+            </span>
+            Koperasi defisit (butuh pasokan)
           </div>
           <div className="flex items-center gap-2">
             <span className="h-3.5 w-3.5 rounded-full border border-white bg-[#e34948] shadow-sm" />

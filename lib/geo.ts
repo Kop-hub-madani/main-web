@@ -1,4 +1,4 @@
-import type { FeedbackPoint, Koperasi } from "./types";
+import type { FeedbackPoint, KoperasiLike } from "./types";
 
 const EARTH_RADIUS_KM = 6371;
 
@@ -17,16 +17,26 @@ export function haversineKm(
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(a));
 }
 
+/** Parse string "lat, lng" (mis. field `koordinat_dibulatkan` dari API) jadi tuple. */
+export function parseKoordinat(
+  value: string | null | undefined
+): [number, number] | null {
+  if (!value) return null;
+  const parts = value.split(",").map((p) => Number(p.trim()));
+  if (parts.length !== 2 || parts.some((n) => Number.isNaN(n))) return null;
+  return [parts[0], parts[1]];
+}
+
 export interface DemandMatch {
   demand: FeedbackPoint;
-  koperasi: Koperasi;
+  koperasi: KoperasiLike;
   distanceKm: number;
 }
 
 /** Hubungkan setiap titik demand dengan koperasi terdekat. */
 export function matchDemandToKoperasi(
   demands: FeedbackPoint[],
-  koperasi: Koperasi[]
+  koperasi: KoperasiLike[]
 ): DemandMatch[] {
   if (koperasi.length === 0) return [];
   return demands

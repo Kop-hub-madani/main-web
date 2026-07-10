@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { AppData } from "@/lib/types";
+import type { KoperasiLike, Shipment } from "@/lib/types";
 import { resolveShipments, formatRemaining } from "@/lib/shipments";
 import type { FocusTarget } from "./MapView";
 
@@ -15,14 +15,16 @@ export interface NewShipment {
 }
 
 interface ShipmentPanelProps {
-  data: AppData;
+  shipments: Shipment[];
+  koperasiOptions: KoperasiLike[];
   onCreate: (s: NewShipment) => void;
   onRemove: (id: string) => void;
   onFocus: (target: FocusTarget) => void;
 }
 
 export default function ShipmentPanel({
-  data,
+  shipments,
+  koperasiOptions,
   onCreate,
   onRemove,
   onFocus,
@@ -33,7 +35,7 @@ export default function ShipmentPanel({
   const [durationMin, setDurationMin] = useState(2);
   const [now, setNow] = useState(() => Date.now());
 
-  const hasMoving = data.shipments.some(
+  const hasMoving = shipments.some(
     (s) => Date.now() < s.departAt + s.durationMs
   );
 
@@ -43,7 +45,7 @@ export default function ShipmentPanel({
     return () => clearInterval(id);
   }, [hasMoving]);
 
-  const views = resolveShipments(data.shipments, data.koperasi, now);
+  const views = resolveShipments(shipments, koperasiOptions, now);
   const canSend =
     fromId !== "" && toId !== "" && fromId !== toId && item.trim() !== "";
 
@@ -63,7 +65,7 @@ export default function ShipmentPanel({
         🚚 Pengiriman antar koperasi
       </h2>
 
-      {data.koperasi.length < 2 ? (
+      {koperasiOptions.length < 2 ? (
         <p className="text-xs text-neutral-400">
           Minimal perlu 2 koperasi di peta.
         </p>
@@ -76,7 +78,7 @@ export default function ShipmentPanel({
               onChange={(e) => setFromId(e.target.value)}
             >
               <option value="">Dari koperasi…</option>
-              {data.koperasi.map((k) => (
+              {koperasiOptions.map((k) => (
                 <option key={k.id} value={k.id} disabled={k.id === toId}>
                   {k.name}
                 </option>
@@ -88,7 +90,7 @@ export default function ShipmentPanel({
               onChange={(e) => setToId(e.target.value)}
             >
               <option value="">Ke koperasi…</option>
-              {data.koperasi.map((k) => (
+              {koperasiOptions.map((k) => (
                 <option key={k.id} value={k.id} disabled={k.id === fromId}>
                   {k.name}
                 </option>
