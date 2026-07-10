@@ -13,8 +13,14 @@ import { SetoranCard } from "@/components/admin/SetoranCard";
 const PAGE_SIZE = 20;
 
 export default function SetoranPage() {
-  const session = getSession();
-  const koperasiRef = session?.koperasi_ref ?? "";
+  const [koperasiRef, setKoperasiRef] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paramRef = params.get("ref_kopdes");
+    const sessionRef = getSession()?.koperasi_ref ?? "";
+    setKoperasiRef(paramRef || sessionRef);
+  }, []);
 
   const [items, setItems] = useState<PendingSetoranItem[]>([]);
   const [total, setTotal] = useState(0);

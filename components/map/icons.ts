@@ -32,8 +32,19 @@ export function koperasiIcon(verified: boolean, tone: KopMarkerTone = "default")
   });
 }
 
-export function feedbackIcon(kind: "demand" | "supply") {
-  const color = kind === "demand" ? DEMAND_COLOR : SUPPLY_COLOR;
+/** Marker demand yang sudah terpenuhi oleh pengiriman (bukan demand lagi). */
+export function fulfilledIcon() {
+  return L.divIcon({
+    className: "",
+    html: `<div class="fb-marker" style="background:#0ca30c">✓</div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+    popupAnchor: [0, -14],
+  });
+}
+
+export function feedbackIcon(kind: "demand" | "supply", customColor?: string) {
+  const color = customColor || (kind === "demand" ? DEMAND_COLOR : SUPPLY_COLOR);
   const letter = kind === "demand" ? "D" : "S";
   return L.divIcon({
     className: "",

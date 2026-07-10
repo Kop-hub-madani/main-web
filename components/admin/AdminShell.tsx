@@ -11,7 +11,6 @@ import {
   IconLogOut,
   IconMap,
   IconPackage,
-  IconStore,
   IconUser,
 } from "./icons";
 
@@ -50,8 +49,8 @@ export function AdminShell({
       <aside className="hidden w-60 shrink-0 flex-col bg-admin-sidebar text-white lg:flex">
         <div className="border-b border-white/10 px-5 py-5">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-admin-accent text-white">
-              <IconStore className="h-5 w-5" />
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white border border-neutral-200/50 p-1 text-white overflow-hidden">
+              <img src="/logo.png" className="h-full w-full object-contain" alt="Koperasi Logo" />
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold leading-tight">
@@ -112,8 +111,8 @@ export function AdminShell({
         <header className="border-b border-admin-border bg-admin-surface lg:hidden">
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-admin-accent text-white">
-                <IconStore className="h-4 w-4" />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white border border-neutral-200/50 p-1 text-white overflow-hidden">
+                <img src="/logo.png" className="h-full w-full object-contain" alt="Koperasi Logo" />
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-admin-ink">

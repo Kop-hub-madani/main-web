@@ -11,7 +11,6 @@ import {
   sessionFromToken,
   setSession,
 } from "@/lib/api/auth";
-import { IconStore } from "@/components/admin/icons";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -64,8 +63,8 @@ export default function AdminLoginPage() {
     <div className="flex min-h-dvh flex-1 items-center justify-center bg-admin-sidebar px-4 py-8">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center text-white">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-admin-accent">
-            <IconStore className="h-6 w-6" />
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-md border border-neutral-200/50 p-1 overflow-hidden">
+            <img src="/logo.png" className="h-full w-full object-contain" alt="Koperasi Logo" />
           </span>
           <h1 className="mt-4 text-xl font-semibold tracking-tight">
             Admin Koperasi

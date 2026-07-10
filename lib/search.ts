@@ -1,12 +1,15 @@
 import type { AppData, EntityKind } from "./types";
-import type { PublicKoperasiMarker } from "./api/koperasi";
+import { sdCache, type PublicKoperasiMarker } from "./api/koperasi";
+import { haversineKm } from "./geo";
 
 /** Kata sambung / basa-basi yang diabaikan saat mencari. */
 const STOPWORDS = new Set([
   "yang", "lagi", "di", "mana", "dimana", "ada", "gitu", "itu", "ini", "apa",
   "siapa", "kok", "dong", "ya", "nya", "aku", "saya", "kamu", "mau", "pengen",
-  "tolong", "cek", "lihat", "daerah", "sekitar", "area", "sini", "ke", "dari",
-  "buat", "untuk", "sedang", "adalah", "dengan", "dan", "atau",
+  "tolong", "cek", "lihat", "daerah", "sekitar", "sekitarnya", "area", "sini",
+  "ke", "dari", "buat", "untuk", "sedang", "adalah", "dengan", "dan", "atau",
+  // kata kedekatan/waktu: "demand terdekat hari ini" = semua demand, urut jarak
+  "terdekat", "dekat", "deket", "paling", "hari", "sekarang", "saat", "terbaru",
 ]);
 
 const SUPPLY_HINTS = new Set([
@@ -29,6 +32,8 @@ export interface SearchResult {
   lat: number;
   lng: number;
   score: number;
+  /** Jarak dari titik acuan (GPS pengguna / koperasi terpilih), bila ada. */
+  distanceKm?: number;
 }
 
 function tokenize(q: string): string[] {
@@ -43,11 +48,15 @@ function tokenize(q: string): string[] {
  * Pencarian sederhana bergaya natural: "yang lagi supply ikan dimana" →
  * intent = supply, kata kunci = "ikan" (dicocokkan ke nama barang,
  * kategori, produk koperasi, dan kontributor).
+ *
+ * Bila `origin` diberikan (posisi GPS pengguna / koperasi terpilih),
+ * hasil diurutkan skor lalu JARAK — "demand terdekat" jadi bermakna.
  */
 export function searchEntities(
   query: string,
   data: AppData,
-  publicKoperasi: PublicKoperasiMarker[] = []
+  publicKoperasi: PublicKoperasiMarker[] = [],
+  origin: { lat: number; lng: number } | null = null
 ): SearchResult[] {
   const tokens = tokenize(query);
   if (tokens.length === 0) return [];
@@ -91,9 +100,13 @@ export function searchEntities(
       }
     }
     for (const k of publicKoperasi) {
+      const sd = sdCache.get(k.ref);
+      const cachedProducts = sd
+        ? [...sd.top_surplus, ...sd.top_demand].map((p) => p.nama_produk ?? "").join(" ")
+        : "";
       const hay = `${k.name} ${k.category ?? ""} ${k.form ?? ""} ${
         k.address ?? ""
-      }`.toLowerCase();
+      } ${cachedProducts}`.toLowerCase();
       const score = scoreOf(hay);
       if (score > 0) {
         results.push({
@@ -134,5 +147,17 @@ export function searchEntities(
     }
   }
 
-  return results.sort((a, b) => b.score - a.score).slice(0, 8);
+  if (origin) {
+    for (const r of results) {
+      r.distanceKm = haversineKm(origin.lat, origin.lng, r.lat, r.lng);
+    }
+  }
+
+  return results
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity)
+    )
+    .slice(0, 8);
 }

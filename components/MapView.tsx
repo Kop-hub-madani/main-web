@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -9,6 +9,7 @@ import {
   Polyline,
   Polygon,
   Circle,
+  CircleMarker,
   ZoomControl,
   ScaleControl,
   useMap,
@@ -19,21 +20,44 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
-import type { AppData, EntityKind, KoperasiLike } from "@/lib/types";
-import type { DemandMatch } from "@/lib/geo";
-import type { Basemap } from "@/lib/basemaps";
 import type {
-  PublicKoperasiMarker,
-  SupplyDemandVerdict,
+  AppData,
+  EntityKind,
+  KoperasiLike,
+  UserLocation,
+} from "@/lib/types";
+import {
+  haversineKm,
+  parseKoordinat,
+  type DemandMatch,
+  matchSupplyToKoperasi,
+} from "@/lib/geo";
+import type { Basemap } from "@/lib/basemaps";
+import {
+  sdCache,
+  type PublicKoperasiMarker,
+  type SupplyDemandVerdict,
 } from "@/lib/api/koperasi";
+import { nameTokens, tokensMatch } from "@/lib/recommend";
 import { MAP_CENTER, MAP_ZOOM } from "@/lib/store";
 import HeatmapLayer from "./HeatmapLayer";
 import ShipmentsLayer from "./ShipmentsLayer";
 import type { NewShipment } from "./ShipmentPanel";
-import { koperasiIcon, feedbackIcon, type KopMarkerTone } from "./map/icons";
+import type { FulfilledDemand, DemandFulfillment } from "@/lib/fulfillment";
+import {
+  koperasiIcon,
+  feedbackIcon,
+  fulfilledIcon,
+  type KopMarkerTone,
+} from "./map/icons";
 import KoperasiPopup from "./map/KoperasiPopup";
 import PublicKoperasiPopup from "./map/PublicKoperasiPopup";
 import FeedbackPopup from "./map/FeedbackPopup";
+
+// Berubah setiap modul ini di-hot-reload (dev): memaksa MapContainer
+// remount bersih, mencegah react-leaflet menempel ke instance peta lama
+// yang sudah dihancurkan Fast Refresh ("appendChild of undefined").
+const MAP_MOUNT_KEY = `map-${Date.now()}`;
 
 export type HeatMode = "none" | "demand" | "supply";
 
@@ -63,11 +87,18 @@ interface MapViewProps {
   publicKoperasi: PublicKoperasiMarker[];
   koperasiOptions: KoperasiLike[];
   sdVerdicts: Record<string, SupplyDemandVerdict>;
+  userLocation: UserLocation | null;
+  /** Demand yang sudah dipenuhi pengiriman — tampil sebagai marker ✓ hijau. */
+  fulfilledDemands: FulfilledDemand[];
+  fulfillment: Map<string, DemandFulfillment>;
   onSdVerdict: (ref: string, verdict: SupplyDemandVerdict) => void;
+  onSelectPublicKoperasi: (k: PublicKoperasiMarker | null) => void;
   onPickLocation: (lat: number, lng: number) => void;
   onDelete: (kind: EntityKind, id: string) => void;
   onCreateShipment: (s: NewShipment) => void;
   onRemoveShipment: (id: string) => void;
+  onOpenShipments?: (fromId?: string) => void;
+  isAdmin?: boolean;
 }
 
 function verdictTone(verdict: SupplyDemandVerdict | undefined): KopMarkerTone {
@@ -178,12 +209,158 @@ export default function MapView({
   publicKoperasi,
   koperasiOptions,
   sdVerdicts,
+  userLocation,
+  fulfilledDemands,
+  fulfillment,
   onSdVerdict,
+  onSelectPublicKoperasi,
   onPickLocation,
   onDelete,
   onCreateShipment,
   onRemoveShipment,
+  onOpenShipments,
+  isAdmin = false,
 }: MapViewProps) {
+  function checkHasSupplier(item: string): boolean {
+    const fTokens = nameTokens(item);
+    if (fTokens.length === 0) return false;
+
+    // Check local cooperatives
+    const hasLocal = (data.koperasi || []).some((k) =>
+      k.products.some((pName) => {
+        const pTokens = nameTokens(pName);
+        return fTokens.some((t1) => pTokens.some((t2) => tokensMatch(t1, t2)));
+      })
+    );
+    if (hasLocal) return true;
+
+    // Check public cooperatives (via sdCache)
+    const hasPublic = Array.from(sdCache.values()).some((sd) =>
+      sd.top_surplus.some((p) => {
+        if (p.status !== "surplus" || p.surplus <= 0) return false;
+        const pTokens = nameTokens(p.nama_produk);
+        return fTokens.some((t1) => pTokens.some((t2) => tokensMatch(t1, t2)));
+      })
+    );
+    return hasPublic;
+  }
+
+  function getDemandColor(item: string, isPartial: boolean): string {
+    if (isPartial) {
+      return "#f97316"; // Orange
+    }
+    if (checkHasSupplier(item)) {
+      return "#3b82f6"; // Blue
+    }
+    return "#e34948"; // Red
+  }
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  const supplyMatches = useMemo(
+    () =>
+      data
+        ? matchSupplyToKoperasi(data.feedback, koperasiOptions)
+        : [],
+    [data, koperasiOptions]
+  );
+
+  const potentialRoutes = useMemo(() => {
+    const routes: {
+      key: string;
+      fromLat: number;
+      fromLng: number;
+      toLat: number;
+      toLng: number;
+      distanceKm: number;
+      item: string;
+    }[] = [];
+    if (!data || matches.length === 0) return routes;
+
+    for (const m of matches) {
+      const demand = m.demand;
+      const destKop = m.koperasi; // Destination cooperative of the demand
+      const fTokens = nameTokens(demand.item);
+      if (fTokens.length === 0) continue;
+
+      const candidates: {
+        key: string;
+        fromLat: number;
+        fromLng: number;
+        toLat: number;
+        toLng: number;
+        distanceKm: number;
+        item: string;
+      }[] = [];
+
+      // 1. Check local cooperatives
+      for (const k of data.koperasi || []) {
+        if (k.id === destKop.id) continue; // Exclude self
+        const matchesLocal = k.products.some((pName) => {
+          const pTokens = nameTokens(pName);
+          return fTokens.some((t1) => pTokens.some((t2) => tokensMatch(t1, t2)));
+        });
+        if (matchesLocal) {
+          const dist = haversineKm(k.lat, k.lng, destKop.lat, destKop.lng);
+          candidates.push({
+            key: `route-local-${k.id}-${destKop.id}-${demand.id}`,
+            fromLat: k.lat,
+            fromLng: k.lng,
+            toLat: destKop.lat,
+            toLng: destKop.lng,
+            distanceKm: dist,
+            item: demand.item,
+          });
+        }
+      }
+
+      // 2. Check public cooperatives in sdCache
+      for (const sd of sdCache.values()) {
+        if (sd.koperasi.koperasi_ref === destKop.id) continue; // Exclude self
+        const hasPublic = sd.top_surplus.some((p) => {
+          if (p.status !== "surplus" || p.surplus <= 0) return false;
+          const pTokens = nameTokens(p.nama_produk);
+          return fTokens.some((t1) => pTokens.some((t2) => tokensMatch(t1, t2)));
+        });
+        if (hasPublic) {
+          const marker = publicKoperasi.find((pk) => pk.ref === sd.koperasi.koperasi_ref);
+          if (marker) {
+            const dist = haversineKm(marker.lat, marker.lng, destKop.lat, destKop.lng);
+            candidates.push({
+              key: `route-public-${sd.koperasi.koperasi_ref}-${destKop.id}-${demand.id}`,
+              fromLat: marker.lat,
+              fromLng: marker.lng,
+              toLat: destKop.lat,
+              toLng: destKop.lng,
+              distanceKm: dist,
+              item: demand.item,
+            });
+          }
+        }
+      }
+
+      // Sort candidates by distance (ascending) and take the closest 2
+      candidates.sort((a, b) => a.distanceKm - b.distanceKm);
+      routes.push(...candidates.slice(0, 2));
+    }
+
+    // Deduplicate routes to prevent drawing multiple lines between same cooperatives for same items
+    const seen = new Set<string>();
+    return routes.filter((r) => {
+      const routeKey = `${r.fromLat.toFixed(4)},${r.fromLng.toFixed(4)}->${r.toLat.toFixed(4)},${r.toLng.toFixed(4)}`;
+      if (seen.has(routeKey)) return false;
+      seen.add(routeKey);
+      return true;
+    });
+  }, [data, matches, publicKoperasi]);
+
   const matchByDemandId = useMemo(() => {
     const m = new Map<string, DemandMatch>();
     for (const match of matches) m.set(match.demand.id, match);
@@ -208,6 +385,7 @@ export default function MapView({
 
   return (
     <MapContainer
+      key={MAP_MOUNT_KEY}
       center={MAP_CENTER}
       zoom={MAP_ZOOM}
       className="h-full w-full"
@@ -230,6 +408,12 @@ export default function MapView({
       {layers.zones &&
         matches.map((m) => {
           const radius = 220 + 380 * (m.demand.qty / maxDemandQty);
+          const info = fulfillment.get(m.demand.id);
+          const isPartial = info && info.deliveredQty > 0 && !info.fulfilled;
+          const color = getDemandColor(m.demand.item, !!isPartial);
+          const isBlue = color === "#3b82f6";
+          const fillOpacity = isPartial ? 0.08 : (isBlue ? 0.10 : 0.14);
+          const strokeOpacity = isPartial ? 0.45 : (isBlue ? 0.50 : 0.55);
           return (
             <Fragment key={`zone-${m.demand.id}`}>
               <Polygon
@@ -239,32 +423,32 @@ export default function MapView({
                   Math.min(radius * 0.75, 260)
                 )}
                 pathOptions={{
-                  color: "#e34948",
+                  color: color,
                   weight: 0,
-                  fillColor: "#e34948",
-                  fillOpacity: 0.14,
+                  fillColor: color,
+                  fillOpacity: fillOpacity,
                 }}
               />
               <Circle
                 center={[m.demand.lat, m.demand.lng]}
                 radius={radius}
                 pathOptions={{
-                  color: "#e34948",
+                  color: color,
                   weight: 1.5,
-                  opacity: 0.55,
+                  opacity: strokeOpacity,
                   dashArray: "4 6",
-                  fillColor: "#e34948",
-                  fillOpacity: 0.22,
+                  fillColor: color,
+                  fillOpacity: isPartial ? 0.12 : (isBlue ? 0.16 : 0.22),
                 }}
               />
               <Circle
                 center={[m.koperasi.lat, m.koperasi.lng]}
                 radius={170}
                 pathOptions={{
-                  color: "#e34948",
+                  color: color,
                   weight: 0,
-                  fillColor: "#e34948",
-                  fillOpacity: 0.12,
+                  fillColor: color,
+                  fillOpacity: isPartial ? 0.06 : (isBlue ? 0.08 : 0.12),
                 }}
               />
             </Fragment>
@@ -279,18 +463,57 @@ export default function MapView({
       )}
 
       {layers.connections &&
-        matches.map((m) => (
+        matches.map((m) => {
+          const info = fulfillment.get(m.demand.id);
+          const isPartial = info && info.deliveredQty > 0 && !info.fulfilled;
+          const lineColor = getDemandColor(m.demand.item, !!isPartial);
+          return (
+            <Polyline
+              key={`line-${m.demand.id}`}
+              positions={[
+                [m.demand.lat, m.demand.lng],
+                [m.koperasi.lat, m.koperasi.lng],
+              ]}
+              pathOptions={{
+                color: lineColor,
+                weight: 2,
+                dashArray: "6 6",
+                opacity: 0.8,
+              }}
+            />
+          );
+        })}
+
+      {layers.connections &&
+        supplyMatches.map((m) => (
           <Polyline
-            key={`line-${m.demand.id}`}
+            key={`supply-line-${m.supply.id}`}
             positions={[
-              [m.demand.lat, m.demand.lng],
+              [m.supply.lat, m.supply.lng],
               [m.koperasi.lat, m.koperasi.lng],
             ]}
             pathOptions={{
-              color: "#2a78d6",
+              color: "#10b981",
               weight: 2,
               dashArray: "6 6",
               opacity: 0.8,
+            }}
+          />
+        ))}
+
+      {layers.connections &&
+        potentialRoutes.map((r) => (
+          <Polyline
+            key={r.key}
+            positions={[
+              [r.fromLat, r.fromLng],
+              [r.toLat, r.toLng],
+            ]}
+            pathOptions={{
+              color: "#3b82f6",
+              weight: 3,
+              dashArray: "12 12",
+              opacity: 0.85,
             }}
           />
         ))}
@@ -309,8 +532,12 @@ export default function MapView({
             position={[k.lat, k.lng]}
             icon={koperasiIcon(k.verified)}
           >
-            <Popup>
-              <KoperasiPopup k={k} onDelete={() => onDelete("koperasi", k.id)} />
+            <Popup maxWidth={380} minWidth={360}>
+              <KoperasiPopup
+                k={k}
+                onDelete={() => onDelete("koperasi", k.id)}
+                onOpenShipments={onOpenShipments}
+              />
             </Popup>
           </Marker>
         ))}
@@ -351,36 +578,136 @@ export default function MapView({
                 k.status === "Approved",
                 verdictTone(sdVerdicts[k.ref])
               )}
+              eventHandlers={{
+                click: () => {
+                  if (isMobile) onSelectPublicKoperasi(k);
+                },
+                popupopen: () => {
+                  if (!isMobile) onSelectPublicKoperasi(k);
+                },
+                popupclose: () => {
+                  onSelectPublicKoperasi(null);
+                },
+              }}
             >
-              <Popup>
-                <PublicKoperasiPopup
-                  k={k}
-                  allKoperasi={publicKoperasi}
-                  onVerdict={onSdVerdict}
-                  onCreateShipment={onCreateShipment}
-                />
-              </Popup>
+              {!isMobile && (
+                <Popup maxWidth={380} minWidth={360}>
+                  <PublicKoperasiPopup
+                    k={k}
+                    allKoperasi={publicKoperasi}
+                    allFeedback={data.feedback}
+                    onVerdict={onSdVerdict}
+                    onCreateShipment={onCreateShipment}
+                    onOpenShipments={onOpenShipments}
+                  />
+                </Popup>
+              )}
             </Marker>
           ))}
         </MarkerClusterGroup>
+      )}
+
+      {/* Posisi pengguna dari GPS: titik biru + lingkaran akurasi */}
+      {userLocation && (
+        <>
+          <Circle
+            center={[userLocation.lat, userLocation.lng]}
+            radius={Math.max(userLocation.accuracy, 20)}
+            pathOptions={{
+              color: "#2a78d6",
+              weight: 1,
+              opacity: 0.4,
+              fillColor: "#2a78d6",
+              fillOpacity: 0.12,
+            }}
+          />
+          <CircleMarker
+            center={[userLocation.lat, userLocation.lng]}
+            radius={8}
+            pathOptions={{
+              color: "#ffffff",
+              weight: 3,
+              fillColor: "#2a78d6",
+              fillOpacity: 1,
+            }}
+          >
+            <Popup>
+              <div className="text-sm">
+                <div className="font-semibold">📍 Lokasi kamu</div>
+                <div className="text-xs text-neutral-500">
+                  Akurasi ±{Math.round(userLocation.accuracy)} m
+                  {userLocation.speed !== null &&
+                    userLocation.speed > 0 &&
+                    ` · ${(userLocation.speed * 3.6).toFixed(0)} km/j`}
+                </div>
+              </div>
+            </Popup>
+          </CircleMarker>
+        </>
       )}
 
       {data.feedback
         .filter((f) =>
           f.kind === "demand" ? layers.demand : layers.supply
         )
-        .map((f) => (
+        .map((f) => {
+          const info = fulfillment.get(f.id);
+          const isPartial = info && info.deliveredQty > 0 && !info.fulfilled;
+          const customColor = f.kind === "demand" ? getDemandColor(f.item, !!isPartial) : undefined;
+          return (
+            <Marker
+              key={f.id}
+              position={[f.lat, f.lng]}
+              icon={feedbackIcon(f.kind, customColor)}
+            >
+              <Popup maxWidth={380} minWidth={360}>
+                <FeedbackPopup
+                  f={f}
+                  match={matchByDemandId.get(f.id)}
+                  fulfillmentInfo={info}
+                  allKoperasi={publicKoperasi}
+                  onCreateShipment={onCreateShipment}
+                  isAdmin={isAdmin}
+                  onDelete={() => onDelete(f.kind, f.id)}
+                />
+              </Popup>
+            </Marker>
+          );
+        })}
+
+      {/* Demand yang sudah terpenuhi pengiriman: bukan demand lagi (✓ hijau) */}
+      {layers.demand &&
+        fulfilledDemands.map(({ point, info, fromNames }) => (
           <Marker
-            key={f.id}
-            position={[f.lat, f.lng]}
-            icon={feedbackIcon(f.kind)}
+            key={`fulfilled-${point.id}`}
+            position={[point.lat, point.lng]}
+            icon={fulfilledIcon()}
           >
             <Popup>
-              <FeedbackPopup
-                f={f}
-                match={matchByDemandId.get(f.id)}
-                onDelete={() => onDelete(f.kind, f.id)}
-              />
+              <div className="min-w-52 text-[13px] leading-snug">
+                <div className="text-sm font-semibold">
+                  ✅ Demand terpenuhi
+                </div>
+                <div className="mt-1">
+                  <span className="font-medium">{point.item}</span> —{" "}
+                  {point.qty} {point.unit}
+                </div>
+                <div className="mt-1.5 rounded bg-emerald-50 px-2 py-1 text-[12px] text-emerald-800">
+                  📦 Dipenuhi pengiriman dari <b>{fromNames.join(", ")}</b>
+                  {info.deliveredQty > 0 && Number.isFinite(info.deliveredQty) && (
+                    <>
+                      {" "}
+                      ({Math.round(info.deliveredQty * 100) / 100} {point.unit})
+                    </>
+                  )}
+                </div>
+                <button
+                  onClick={() => onDelete(point.kind, point.id)}
+                  className="mt-2 rounded border border-red-200 px-2 py-0.5 text-[11px] text-red-600 hover:bg-red-50"
+                >
+                  Hapus
+                </button>
+              </div>
             </Popup>
           </Marker>
         ))}

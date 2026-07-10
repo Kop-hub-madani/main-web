@@ -9,6 +9,7 @@ import type {
   ProfilKoperasiPublic,
   SupplyDemandKoperasi,
   SupplyDemandSummary,
+  TanyaKoperasiResponse,
 } from "./types";
 
 const PUBLIC_KOPERASI_PAGE_SIZE = 100;
@@ -75,7 +76,7 @@ export async function getKoperasiSupplyDemand(
 }
 
 // Cache per koperasi_ref — dipakai popup peta & mesin rekomendasi distribusi.
-const sdCache = new Map<string, SupplyDemandKoperasi>();
+export const sdCache = new Map<string, SupplyDemandKoperasi>();
 
 export async function getKoperasiSupplyDemandCached(
   koperasiRef: string,
@@ -162,6 +163,20 @@ export function toPublicKoperasiMarkers(
   return markers;
 }
 
+/**
+ * Tanya AI (Gemini) tentang satu koperasi — penjualan, produk terlaris, dsb.
+ * Endpoint publik, tidak butuh login.
+ */
+export async function tanyaKoperasi(
+  koperasiRef: string,
+  pertanyaan: string
+): Promise<TanyaKoperasiResponse> {
+  return apiFetch<TanyaKoperasiResponse>(
+    `/api/v1/koperasi/${encodeURIComponent(koperasiRef)}/tanya`,
+    { method: "POST", body: { pertanyaan }, skipAuthRedirect: true }
+  );
+}
+
 export async function getProfil(koperasiRef: string): Promise<ProfilKoperasi> {
   return apiFetch<ProfilKoperasi>(
     `/api/v1/koperasi/${encodeURIComponent(koperasiRef)}`
@@ -197,5 +212,34 @@ export async function listBarangMasuk(
   });
   return apiFetch<PaginatedResponse<BarangMasukProduk>>(
     `/api/v1/koperasi/${encodeURIComponent(koperasiRef)}/barang-masuk?${params}`
+  );
+}
+
+export interface ProductRankingItem {
+  koperasi_ref: string;
+  nama_koperasi: string;
+  alamat_lengkap: string;
+  produk_cocok: string[];
+  stok: number;
+  total_masuk: number;
+  total_keluar: number;
+  supply: number;
+  status: string;
+}
+
+export async function fetchProductSupplyDemand(
+  produk: string,
+  urutan: "supply" | "demand" = "supply",
+  limit = 10,
+  offset = 0
+): Promise<PaginatedResponse<ProductRankingItem>> {
+  const params = new URLSearchParams({
+    produk,
+    urutan,
+    limit: String(limit),
+    offset: String(offset),
+  });
+  return apiFetch<PaginatedResponse<ProductRankingItem>>(
+    `/api/v1/public/produk/supply-demand?${params}`
   );
 }

@@ -29,18 +29,18 @@ export default function MatchList({ matches, onFocus }: MatchListProps) {
                 lng: m.demand.lng,
               })
             }
-            className="block w-full rounded-xl border border-neutral-200/80 bg-white px-3 py-2 text-left text-xs shadow-sm transition hover:-translate-y-px hover:border-emerald-300 hover:shadow"
+            className="block w-full rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-left text-xs shadow-xs transition duration-200 hover:-translate-y-px hover:border-emerald-500 hover:shadow-md hover:bg-neutral-50/10 cursor-pointer"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-neutral-800">
+              <span className="font-extrabold text-neutral-900 text-[13px]">
                 {m.demand.item}
               </span>
               <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                 {m.distanceKm.toFixed(2)} km
               </span>
             </div>
-            <div className="mt-0.5 text-neutral-500">
-              {m.demand.qty} {m.demand.unit} → 🏪 {m.koperasi.name}
+            <div className="mt-1 text-neutral-500 font-medium">
+              {m.demand.qty} {m.demand.unit} → <span className="text-neutral-700 font-semibold">🏪 {m.koperasi.name}</span>
             </div>
           </button>
         ))}

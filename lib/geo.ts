@@ -54,3 +54,31 @@ export function matchDemandToKoperasi(
       return { demand, koperasi: best, distanceKm: bestDist };
     });
 }
+
+export interface SupplyMatch {
+  supply: FeedbackPoint;
+  koperasi: KoperasiLike;
+  distanceKm: number;
+}
+
+/** Hubungkan setiap titik supply dengan koperasi terdekat. */
+export function matchSupplyToKoperasi(
+  supplies: FeedbackPoint[],
+  koperasi: KoperasiLike[]
+): SupplyMatch[] {
+  if (koperasi.length === 0) return [];
+  return supplies
+    .filter((s) => s.kind === "supply")
+    .map((supply) => {
+      let best = koperasi[0];
+      let bestDist = haversineKm(supply.lat, supply.lng, best.lat, best.lng);
+      for (const k of koperasi.slice(1)) {
+        const dist = haversineKm(supply.lat, supply.lng, k.lat, k.lng);
+        if (dist < bestDist) {
+          best = k;
+          bestDist = dist;
+        }
+      }
+      return { supply, koperasi: best, distanceKm: bestDist };
+    });
+}

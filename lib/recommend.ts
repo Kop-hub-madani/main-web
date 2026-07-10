@@ -94,7 +94,7 @@ const SYNONYMS: Record<string, string> = {
   minyakita: "minyak",
 };
 
-function nameTokens(name: string | null): string[] {
+export function nameTokens(name: string | null): string[] {
   if (!name) return [];
   return name
     .toLowerCase()
@@ -104,7 +104,7 @@ function nameTokens(name: string | null): string[] {
     .map((t) => SYNONYMS[t] ?? t);
 }
 
-function tokensMatch(a: string, b: string): boolean {
+export function tokensMatch(a: string, b: string): boolean {
   if (a === b) return true;
   return a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a));
 }
@@ -173,6 +173,67 @@ export async function findNearestSupply(
     }
   }
   return sources;
+}
+
+export interface DemandTarget {
+  koperasi: PublicKoperasiMarker;
+  product: ProdukSupplyDemand;
+  distanceKm: number;
+  similar: boolean;
+}
+
+export async function findNearestDemand(
+  source: PublicKoperasiMarker,
+  surpluses: ProdukSupplyDemand[],
+  allKoperasi: PublicKoperasiMarker[],
+  maxCandidates = 12
+): Promise<Map<string, DemandTarget>> {
+  const targets = new Map<string, DemandTarget>();
+  if (surpluses.length === 0) return targets;
+
+  const candidates = allKoperasi
+    .filter((k) => k.ref !== source.ref && k.status === "Approved")
+    .map((k) => ({
+      k,
+      distanceKm: haversineKm(source.lat, source.lng, k.lat, k.lng),
+    }))
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, maxCandidates);
+
+  const results = await Promise.allSettled(
+    candidates.map(async ({ k, distanceKm }) => ({
+      k,
+      distanceKm,
+      sd: await getKoperasiSupplyDemandCached(k.ref),
+    }))
+  );
+
+  for (const r of results) {
+    if (r.status !== "fulfilled") continue;
+    const { k, distanceKm, sd } = r.value;
+    for (const p of sd.top_demand) {
+      if (p.status !== "defisit" && p.surplus >= 0) continue;
+      for (const surplus of surpluses) {
+        const exact = productKey(p) === productKey(surplus);
+        if (!exact && !productsSimilar(p, surplus)) continue;
+        const key = productKey(surplus);
+        const existing = targets.get(key);
+        const better =
+          !existing ||
+          (exact && existing.similar) ||
+          (exact === !existing.similar && distanceKm < existing.distanceKm);
+        if (better) {
+          targets.set(key, {
+            koperasi: k,
+            product: p,
+            distanceKm,
+            similar: !exact,
+          });
+        }
+      }
+    }
+  }
+  return targets;
 }
 
 export { productKey };

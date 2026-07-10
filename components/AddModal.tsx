@@ -69,6 +69,7 @@ export default function AddModal({
         setError("Jumlah harus berupa angka lebih dari 0.");
         return;
       }
+
       onSubmitFeedback({
         id: newId(),
         kind,
@@ -87,13 +88,13 @@ export default function AddModal({
   }
 
   const inputCls =
-    "w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+    "w-full rounded-xl border border-neutral-200 bg-neutral-50/50 px-3.5 py-2.5 text-sm text-neutral-800 transition-all duration-200 outline-none hover:border-neutral-300 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10";
 
   return (
-    <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-[1200] flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-neutral-100"
       >
         <div className="flex items-start justify-between">
           <h2 className="text-base font-semibold text-neutral-900">
@@ -102,19 +103,19 @@ export default function AddModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg px-2 py-0.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+            className="rounded-lg px-2 py-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 transition"
             aria-label="Tutup"
           >
             ✕
           </button>
         </div>
-        <p className="mt-0.5 text-xs text-neutral-500">
+        <p className="mt-1 text-xs text-neutral-400 font-mono">
           Lokasi: {lat.toFixed(5)}, {lng.toFixed(5)}
         </p>
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-4">
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-neutral-700">
+            <span className="mb-1.5 block font-medium text-neutral-700">
               {kind === "koperasi" ? "Nama koperasi" : "Barang / kebutuhan"}
             </span>
             <input
@@ -129,7 +130,7 @@ export default function AddModal({
           </label>
 
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-neutral-700">Kategori</span>
+            <span className="mb-1.5 block font-medium text-neutral-700">Kategori</span>
             <select
               className={inputCls}
               value={category}
@@ -146,7 +147,7 @@ export default function AddModal({
           {kind === "koperasi" ? (
             <>
               <label className="block text-sm">
-                <span className="mb-1 block font-medium text-neutral-700">
+                <span className="mb-1.5 block font-medium text-neutral-700">
                   Produk desa (pisahkan dengan koma)
                 </span>
                 <input
@@ -157,7 +158,7 @@ export default function AddModal({
                 />
               </label>
               <label className="block text-sm">
-                <span className="mb-1 block font-medium text-neutral-700">
+                <span className="mb-1.5 block font-medium text-neutral-700">
                   No. telepon (opsional)
                 </span>
                 <input
@@ -172,7 +173,7 @@ export default function AddModal({
             <>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block text-sm">
-                  <span className="mb-1 block font-medium text-neutral-700">Jumlah</span>
+                  <span className="mb-1.5 block font-medium text-neutral-700">Jumlah</span>
                   <input
                     className={inputCls}
                     value={qty}
@@ -182,7 +183,7 @@ export default function AddModal({
                   />
                 </label>
                 <label className="block text-sm">
-                  <span className="mb-1 block font-medium text-neutral-700">Satuan</span>
+                  <span className="mb-1.5 block font-medium text-neutral-700">Satuan</span>
                   <input
                     className={inputCls}
                     value={unit}
@@ -192,7 +193,7 @@ export default function AddModal({
                 </label>
               </div>
               <label className="block text-sm">
-                <span className="mb-1 block font-medium text-neutral-700">
+                <span className="mb-1.5 block font-medium text-neutral-700">
                   Nama / kelompok (opsional)
                 </span>
                 <input
@@ -206,7 +207,7 @@ export default function AddModal({
           )}
 
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-neutral-700">
+            <span className="mb-1.5 block font-medium text-neutral-700">
               Catatan (opsional)
             </span>
             <textarea
@@ -218,19 +219,23 @@ export default function AddModal({
           </label>
         </div>
 
-        {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+        {error && (
+          <div className="mt-3.5 rounded-xl bg-red-50 border border-red-100 p-3 text-xs text-red-600 font-medium">
+            ⚠️ {error}
+          </div>
+        )}
 
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-6 flex justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-neutral-300 px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-50"
+            className="rounded-xl border border-neutral-200 px-4 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 hover:border-neutral-300 transition"
           >
             Batal
           </button>
           <button
             type="submit"
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition shadow-lg shadow-emerald-600/15"
           >
             Simpan
           </button>

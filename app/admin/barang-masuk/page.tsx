@@ -15,8 +15,14 @@ import { StatusBadge } from "@/components/admin/StatusBadge";
 const PAGE_SIZE = 50;
 
 export default function BarangMasukPage() {
-  const session = getSession();
-  const koperasiRef = session?.koperasi_ref ?? "";
+  const [koperasiRef, setKoperasiRef] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paramRef = params.get("ref_kopdes");
+    const sessionRef = getSession()?.koperasi_ref ?? "";
+    setKoperasiRef(paramRef || sessionRef);
+  }, []);
 
   const [rows, setRows] = useState<BarangMasukProduk[]>([]);
   const [total, setTotal] = useState(0);

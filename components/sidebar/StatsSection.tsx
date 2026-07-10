@@ -6,6 +6,7 @@ interface StatsSectionProps {
   publicKoperasiLoading: boolean;
   demandCount: number;
   supplyCount: number;
+  teratasiCount: number;
 }
 
 function StatTile({
@@ -20,20 +21,26 @@ function StatTile({
   accent: string;
 }) {
   return (
-    <div className="rounded-xl border border-neutral-200/80 bg-white px-3 py-2 shadow-sm">
-      <div className="flex items-center gap-1.5">
+    <div className="rounded-2xl border border-neutral-100 bg-white p-3.5 shadow-xs transition-all duration-200 hover:shadow-md hover:border-neutral-200/50 flex flex-col justify-between min-h-[96px]">
+      <div className="flex items-center gap-2">
         <span
-          className="h-1.5 w-1.5 rounded-full"
-          style={{ background: accent }}
+          className="h-1.5 w-1.5 rounded-full shrink-0 shadow-xs"
+          style={{ backgroundColor: accent }}
         />
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+        <span className="text-[10px] font-extrabold uppercase tracking-widest text-neutral-400">
           {label}
         </span>
       </div>
-      <div className="mt-0.5 text-2xl font-bold leading-none text-neutral-900">
-        {value}
+      <div className="mt-2.5">
+        <div className="text-2xl font-extrabold tracking-tight leading-none text-neutral-900">
+          {value}
+        </div>
+        {sub && (
+          <div className="mt-1 text-[10px] leading-tight font-semibold text-neutral-400">
+            {sub}
+          </div>
+        )}
       </div>
-      {sub && <div className="mt-1 text-[11px] text-neutral-400">{sub}</div>}
     </div>
   );
 }
@@ -44,16 +51,17 @@ export default function StatsSection({
   publicKoperasiLoading,
   demandCount,
   supplyCount,
+  teratasiCount,
 }: StatsSectionProps) {
   return (
-    <section className="grid grid-cols-3 gap-2">
+    <section className="grid grid-cols-2 gap-2">
       <StatTile
         label="Koperasi"
         value={totalKoperasi}
         sub={
           publicKoperasiLoading
-            ? "memuat data resmi…"
-            : `${approvedPublic} resmi terverifikasi`
+            ? "memuat data…"
+            : `${approvedPublic} resmi`
         }
         accent="#2a78d6"
       />
@@ -68,6 +76,12 @@ export default function StatsSection({
         value={supplyCount}
         sub="laporan"
         accent={SUPPLY_COLOR}
+      />
+      <StatTile
+        label="Teratasi"
+        value={teratasiCount}
+        sub="laporan"
+        accent="#3b82f6"
       />
     </section>
   );

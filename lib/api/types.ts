@@ -5,6 +5,17 @@ export interface PaginatedResponse<T> {
   offset: number;
 }
 
+/** Jawaban AI atas pertanyaan tentang satu koperasi (endpoint /tanya). */
+export interface TanyaKoperasiResponse {
+  koperasi_ref: string;
+  nama_koperasi: string | null;
+  pertanyaan: string;
+  jawaban: string;
+  confidence: number | null;
+  sumber_data: string[];
+  model: string | null;
+}
+
 export interface TokenResponse {
   access_token: string;
   token_type: string;
