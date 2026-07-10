@@ -3,6 +3,9 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Desain app ini light-only; cegah browser memakai styling dark mode
+     bawaan (bikin teks input putih di atas kartu putih). */
+  color-scheme: light;
 }
 
 @theme inline {
@@ -12,15 +15,103 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+input,
+select,
+textarea {
+  color: #171717;
+  background-color: #ffffff;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #a3a3a3;
+}
+
+/* Marker koperasi & feedback (dipakai lewat L.divIcon) */
+.kop-marker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  font-size: 19px;
+  background: #ffffff;
+  border: 2px solid #2a78d6;
+  border-radius: 9999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.kop-marker.kop-verified {
+  border-color: #0ca30c;
+}
+
+.kop-badge {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffffff;
+  background: #0ca30c;
+  border-radius: 9999px;
+}
+
+.fb-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  border-radius: 9999px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+.ship-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  font-size: 17px;
+  background: #ffffff;
+  border: 2px solid #eb6834;
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgba(235, 104, 52, 0.5);
+  animation: ship-pulse 1.6s ease-in-out infinite;
+}
+
+.ship-marker.ship-arrived {
+  border-color: #0ca30c;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  animation: none;
+}
+
+@keyframes ship-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(235, 104, 52, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(235, 104, 52, 0);
+  }
+}
+
+.leaflet-popup-content {
+  margin: 12px 14px;
 }
