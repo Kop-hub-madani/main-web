@@ -3,12 +3,20 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { loginAdmin } from "@/lib/auth";
+import { ApiError } from "@/lib/api/client";
+import {
+  clearSession,
+  isOperator,
+  login,
+  sessionFromToken,
+  setSession,
+} from "@/lib/api/auth";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [nik, setNik] = useState("");
   const [password, setPassword] = useState("");
+  const [koperasiRef, setKoperasiRef] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -16,13 +24,36 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const res = await loginAdmin(email, password);
-    setBusy(false);
-    if (!res.ok) {
-      setError(res.error ?? "Gagal login.");
-      return;
+
+    try {
+      const token = await login({
+        nik: nik.trim(),
+        password,
+        koperasi_ref: koperasiRef.trim().toUpperCase(),
+      });
+
+      const session = sessionFromToken(token);
+      setSession(session);
+
+      const operator = await isOperator(session.koperasi_ref);
+      if (!operator) {
+        clearSession();
+        setError(
+          "Akun ini bukan pengurus atau karyawan koperasi. Hanya operator yang dapat mengakses dashboard admin."
+        );
+        return;
+      }
+
+      router.replace("/admin");
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.detail
+          : "Gagal login. Periksa koneksi ke server API."
+      );
+    } finally {
+      setBusy(false);
     }
-    router.replace("/admin");
   }
 
   const inputCls =
@@ -35,7 +66,7 @@ export default function AdminLoginPage() {
           <div className="text-3xl">🏪</div>
           <h1 className="mt-1 text-xl font-bold">Admin Koperasi</h1>
           <p className="text-sm text-emerald-100">
-            Verifikasi kiriman & laporan anggota koperasi
+            Verifikasi setoran anggota koperasi
           </p>
         </div>
         <form
@@ -43,14 +74,28 @@ export default function AdminLoginPage() {
           className="space-y-3 rounded-2xl bg-white p-5 shadow-2xl"
         >
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-neutral-700">Email</span>
+            <span className="mb-1 block font-medium text-neutral-700">
+              Kode koperasi
+            </span>
             <input
               className={inputCls}
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@koperasi.id"
+              value={koperasiRef}
+              onChange={(e) => setKoperasiRef(e.target.value)}
+              placeholder="KOP-XXXXXXXX"
+              pattern="KOP-[A-Z0-9]+"
               autoFocus
+              required
+            />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium text-neutral-700">NIK</span>
+            <input
+              className={inputCls}
+              value={nik}
+              onChange={(e) => setNik(e.target.value)}
+              placeholder="16 digit NIK"
+              pattern="\d{16}"
+              inputMode="numeric"
               required
             />
           </label>
@@ -76,13 +121,8 @@ export default function AdminLoginPage() {
             {busy ? "Memproses…" : "Masuk"}
           </button>
           <p className="text-center text-xs text-neutral-500">
-            Belum punya akun?{" "}
-            <Link
-              href="/admin/register"
-              className="font-semibold text-emerald-600 hover:underline"
-            >
-              Daftar admin
-            </Link>
+            Akun operator harus terdaftar sebagai pengurus atau karyawan
+            koperasi.
           </p>
         </form>
         <p className="mt-3 text-center text-xs text-emerald-100">
