@@ -2,7 +2,11 @@
 
 import { useMemo, useRef, useState } from "react";
 import type { AppData, UserLocation } from "@/lib/types";
-import { searchEntities, type SearchResult } from "@/lib/search";
+import {
+  searchEntities,
+  parseSearchIntent,
+  type SearchResult,
+} from "@/lib/search";
 import { tanyaKoperasi, type PublicKoperasiMarker, fetchProductSupplyDemand, type ProductRankingItem } from "@/lib/api/koperasi";
 import { ApiError } from "@/lib/api/client";
 import type { TanyaKoperasiResponse } from "@/lib/api/types";
@@ -18,15 +22,31 @@ const KIND_BADGE: Record<
 };
 
 const SUGGESTIONS = [
+  "yang surplus garam dimana",
   "demand apa di sekitar sini?",
   "produk apa yang paling laris di koperasi ini?",
-  "yang lagi supply ikan dimana",
 ];
 
 /** Label sumber data AI agar lebih ramah dibaca ("produk_terlaris" → "produk terlaris"). */
 function sumberLabel(s: string): string {
   return s.replaceAll("_", " ");
 }
+
+/** Ranking koperasi untuk satu produk (hasil API supply-demand produk). */
+interface ProductRanking {
+  produk: string;
+  urutan: "supply" | "demand";
+  items: ProductRankingItem[];
+  total: number;
+}
+
+const RANK_MEDALS = ["🥇", "🥈", "🥉"];
+
+const STATUS_BADGE: Record<string, string> = {
+  surplus: "bg-emerald-50 text-emerald-700",
+  seimbang: "bg-amber-50 text-amber-700",
+  defisit: "bg-red-50 text-red-700",
+};
 
 interface SearchBarProps {
   data: AppData;
@@ -53,6 +73,8 @@ export default function SearchBar({
   const [aiAnswer, setAiAnswer] = useState<TanyaKoperasiResponse | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiTarget, setAiTarget] = useState<PublicKoperasiMarker | null>(null);
+  const [ranking, setRanking] = useState<ProductRanking | null>(null);
+  const [rankLoading, setRankLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   // Menangkal balapan: hanya jawaban dari permintaan terakhir yang dipakai.
   const askSeq = useRef(0);
@@ -142,26 +164,47 @@ export default function SearchBar({
     onProductSearch?.(null, "");
   }
 
+  function clearRanking() {
+    setRanking(null);
+    setRankLoading(false);
+    onProductSearch?.(null, "");
+  }
+
+  /**
+   * Enter / tombol Cari:
+   * 1. Ada kata produk ("Garam", "yang surplus garam dimana") → ranking
+   *    koperasi se-Indonesia untuk produk itu dari API supply-demand.
+   *    Intent demand ("siapa butuh garam") → ranking berdasarkan demand.
+   * 2. Tidak ada di API tapi ada hasil peta lokal → lompat ke yang terdekat.
+   * 3. Pertanyaan yang menyebut / memilih koperasi → Tanya AI.
+   */
   async function submitQuery() {
     const q = query.trim();
-    if (!q) return;
+    if (q.length < 2 || rankLoading || aiLoading) return;
 
-    setAiLoading(true);
-    setAiError(null);
-    setAiAnswer(null);
-    onProductSearch?.(null, "");
+    const intent = parseSearchIntent(q);
+    const produk = intent.terms.join(" ").trim();
 
-    try {
-      const prodRes = await fetchProductSupplyDemand(q, "supply", 10, 0);
-      if (prodRes && prodRes.items && prodRes.items.length > 0) {
-        onProductSearch?.(prodRes.items, q);
-        setAiLoading(false);
-        setOpen(false);
-        inputRef.current?.blur();
-        return;
+    if (produk.length >= 2 && intent.kindFilter !== "koperasi") {
+      const urutan = intent.kindFilter === "demand" ? "demand" : "supply";
+      const seq = ++askSeq.current;
+      setRankLoading(true);
+      setRanking(null);
+      try {
+        const res = await fetchProductSupplyDemand(produk, urutan, 10, 0);
+        if (seq !== askSeq.current) return;
+        if (res.items.length > 0) {
+          setRanking({ produk, urutan, items: res.items, total: res.total });
+          onProductSearch?.(res.items, q);
+          setRankLoading(false);
+          setOpen(false);
+          inputRef.current?.blur();
+          return;
+        }
+      } catch (err) {
+        console.warn("Gagal mencari ranking produk:", err);
       }
-    } catch (err) {
-      console.warn("Gagal mencari produk supply-demand:", err);
+      if (seq === askSeq.current) setRankLoading(false);
     }
 
     const namedKop = results.find(
@@ -170,7 +213,6 @@ export default function SearchBar({
     const feedbackHit = results.find((r) => r.kind !== "koperasi");
     if (!namedKop && feedbackHit) {
       pick(feedbackHit);
-      setAiLoading(false);
       return;
     }
     await askAi();
@@ -249,6 +291,96 @@ export default function SearchBar({
                 </>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Panel ranking produk antar koperasi (API supply-demand) */}
+        {(rankLoading || ranking) && (
+          <div className="overflow-hidden rounded-2xl border border-amber-200/70 bg-white/95 shadow-2xl backdrop-blur-md">
+            <div className="flex items-start justify-between gap-3 px-4 pt-3 pb-2">
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-widest text-amber-600">
+                  🏆 Ranking {ranking?.urutan === "demand" ? "Demand" : "Supply"}{" "}
+                  Produk
+                </div>
+                <div className="truncate text-xs font-semibold text-neutral-500">
+                  {rankLoading
+                    ? "Mencari koperasi…"
+                    : `“${ranking?.produk}” · ${ranking?.total} koperasi ditemukan`}
+                </div>
+              </div>
+              <button
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={clearRanking}
+                className="shrink-0 rounded-full px-2 py-1 text-xs text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+                aria-label="Tutup ranking produk"
+              >
+                ✕
+              </button>
+            </div>
+
+            {rankLoading ? (
+              <p className="animate-pulse px-4 pb-3 text-sm text-neutral-500">
+                Mengambil data stok dari koperasi se-Indonesia…
+              </p>
+            ) : (
+              <ol className="max-h-80 divide-y divide-neutral-100 overflow-y-auto">
+                {ranking?.items.map((it, i) => {
+                  const kop = koperasiByRef.get(it.koperasi_ref);
+                  const value =
+                    ranking.urutan === "demand" ? it.total_keluar : it.supply;
+                  return (
+                    <li key={it.koperasi_ref}>
+                      <button
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          if (kop) {
+                            onFocus({
+                              id: kop.ref,
+                              lat: kop.lat,
+                              lng: kop.lng,
+                            });
+                          }
+                        }}
+                        disabled={!kop}
+                        title={
+                          kop
+                            ? "Lihat di peta"
+                            : "Koperasi ini tidak punya koordinat di peta"
+                        }
+                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition enabled:cursor-pointer enabled:hover:bg-amber-50/60 disabled:opacity-70"
+                      >
+                        <span className="w-7 shrink-0 text-center text-base font-bold text-neutral-400">
+                          {RANK_MEDALS[i] ?? `${i + 1}`}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-neutral-800">
+                            {it.nama_koperasi}
+                          </div>
+                          <div className="truncate text-xs text-neutral-500">
+                            {it.produk_cocok.join(", ")}
+                            {it.alamat_lengkap && ` · ${it.alamat_lengkap}`}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <div className="text-sm font-bold tabular-nums text-neutral-800">
+                            {value}
+                          </div>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              STATUS_BADGE[it.status] ??
+                              "bg-neutral-100 text-neutral-600"
+                            }`}
+                          >
+                            {it.status}
+                          </span>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
           </div>
         )}
 
@@ -391,7 +523,7 @@ export default function SearchBar({
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               setQuery("");
-              onProductSearch?.(null, "");
+              clearRanking();
               inputRef.current?.focus();
             }}
             className="rounded-full px-2 py-1 text-xs text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
@@ -403,10 +535,10 @@ export default function SearchBar({
         <button
           onMouseDown={(e) => e.preventDefault()}
           onClick={submitQuery}
-          disabled={aiLoading || query.trim().length < 3}
+          disabled={aiLoading || rankLoading || query.trim().length < 3}
           className="shrink-0 rounded-full bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-neutral-700 disabled:cursor-default disabled:opacity-60"
         >
-          {aiLoading ? "Bertanya…" : "Cari"}
+          {aiLoading ? "Bertanya…" : rankLoading ? "Mencari…" : "Cari"}
         </button>
       </div>
     </div>

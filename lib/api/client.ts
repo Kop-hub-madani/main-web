@@ -19,6 +19,8 @@ export interface FetchOptions {
   body?: unknown;
   token?: string | null;
   skipAuthRedirect?: boolean;
+  /** Batalkan permintaan setelah sekian ms (hindari UI menggantung). */
+  timeoutMs?: number;
 }
 
 function parseDetail(data: unknown): string {
@@ -43,7 +45,13 @@ export async function apiFetch<T>(
   path: string,
   options: FetchOptions = {}
 ): Promise<T> {
-  const { method = "GET", body, token, skipAuthRedirect = false } = options;
+  const {
+    method = "GET",
+    body,
+    token,
+    skipAuthRedirect = false,
+    timeoutMs,
+  } = options;
 
   const authToken = token ?? getSession()?.access_token;
   const headers: Record<string, string> = {
@@ -60,6 +68,7 @@ export async function apiFetch<T>(
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal: timeoutMs !== undefined ? AbortSignal.timeout(timeoutMs) : undefined,
   });
 
   if (res.status === 204) {

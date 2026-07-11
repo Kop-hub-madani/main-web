@@ -18,7 +18,7 @@ import {
 } from "@/lib/fulfillment";
 import { BASEMAPS, type Basemap } from "@/lib/basemaps";
 import { fetchRoute } from "@/lib/route";
-import { listAllPublicKoperasi, toPublicKoperasiMarkers, getKoperasiSupplyDemandCached, sdCache } from "@/lib/api/koperasi";
+import { listAllPublicKoperasi, toPublicKoperasiMarkers, prefetchSupplyDemand, sdCache } from "@/lib/api/koperasi";
 import type { PublicKoperasiMarker, SupplyDemandVerdict } from "@/lib/api/koperasi";
 import { nameTokens, tokensMatch } from "@/lib/recommend";
 import { getSession } from "@/lib/api/auth";
@@ -108,10 +108,10 @@ export default function KoperasiMapApp() {
           const markers = toPublicKoperasiMarkers(items);
           setPublicKoperasi(markers);
           
-          // Prefetch summaries and refresh state on completion to populate product dropdowns
-          Promise.allSettled(
-            markers.map((k) => getKoperasiSupplyDemandCached(k.ref))
-          ).then(() => {
+          // Prefetch summaries (throttled) and refresh state on completion
+          // to populate product dropdowns. Concurrency dibatasi supaya
+          // request interaktif (tanya AI, ranking produk) tidak mengantre.
+          prefetchSupplyDemand(markers.map((k) => k.ref)).then(() => {
             if (!cancelled) {
               setPublicKoperasi([...markers]);
             }

@@ -1,4 +1,4 @@
-import { apiFetch } from "./client";
+import { apiFetch, ApiError } from "./client";
 import { parseKoordinat } from "@/lib/geo";
 import type {
   BarangMasukProduk,
@@ -87,6 +87,32 @@ export async function getKoperasiSupplyDemandCached(
   const detail = await getKoperasiSupplyDemand(koperasiRef, top);
   sdCache.set(koperasiRef, detail);
   return detail;
+}
+
+/**
+ * Prefetch supply-demand banyak koperasi dengan concurrency terbatas.
+ * Browser hanya punya ~6 koneksi per host — menembakkan 1000+ request
+ * sekaligus membuat request interaktif (tanya AI, ranking produk)
+ * mengantre bermenit-menit. Sisakan slot dengan maksimal 3 paralel.
+ */
+export async function prefetchSupplyDemand(
+  refs: string[],
+  concurrency = 3
+): Promise<void> {
+  let i = 0;
+  async function worker(): Promise<void> {
+    while (i < refs.length) {
+      const ref = refs[i++];
+      try {
+        await getKoperasiSupplyDemandCached(ref);
+      } catch {
+        // gagal satu koperasi tidak menghentikan prefetch lainnya
+      }
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, refs.length) }, worker)
+  );
 }
 
 /**
@@ -239,7 +265,18 @@ export async function fetchProductSupplyDemand(
     limit: String(limit),
     offset: String(offset),
   });
-  return apiFetch<PaginatedResponse<ProductRankingItem>>(
-    `/api/v1/public/produk/supply-demand?${params}`
-  );
+  // Timeout pendek + satu kali retry: koneksi keep-alive yang basi ke
+  // backend bisa menggantung; percobaan kedua membuka koneksi baru.
+  try {
+    return await apiFetch<PaginatedResponse<ProductRankingItem>>(
+      `/api/v1/public/produk/supply-demand?${params}`,
+      { skipAuthRedirect: true, timeoutMs: 8_000 }
+    );
+  } catch (err) {
+    if (err instanceof ApiError) throw err; // error dari server, jangan retry
+    return apiFetch<PaginatedResponse<ProductRankingItem>>(
+      `/api/v1/public/produk/supply-demand?${params}`,
+      { skipAuthRedirect: true, timeoutMs: 8_000 }
+    );
+  }
 }

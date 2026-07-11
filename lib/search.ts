@@ -14,7 +14,7 @@ const STOPWORDS = new Set([
 
 const SUPPLY_HINTS = new Set([
   "supply", "suplai", "pasokan", "jual", "menjual", "jualan", "punya",
-  "menyediakan", "sedia", "stok", "panen", "produsen",
+  "menyediakan", "sedia", "stok", "panen", "produsen", "surplus",
 ]);
 
 const DEMAND_HINTS = new Set([
@@ -44,6 +44,31 @@ function tokenize(q: string): string[] {
     .filter(Boolean);
 }
 
+export interface SearchIntent {
+  /** Jenis entitas yang diminta ("supply"/"demand"/"koperasi"), null = bebas. */
+  kindFilter: EntityKind | null;
+  /** Kata kunci produk setelah kata sambung & kata intent dibuang. */
+  terms: string[];
+}
+
+/**
+ * Urai kalimat pencarian jadi intent + kata kunci produk:
+ * "yang surplus garam dimana" → { kindFilter: "supply", terms: ["garam"] }.
+ * Dipakai juga untuk pencarian ranking produk antar koperasi (API).
+ */
+export function parseSearchIntent(query: string): SearchIntent {
+  const tokens = tokenize(query);
+  let kindFilter: EntityKind | null = null;
+  const terms: string[] = [];
+  for (const t of tokens) {
+    if (SUPPLY_HINTS.has(t)) kindFilter = kindFilter ?? "supply";
+    else if (DEMAND_HINTS.has(t)) kindFilter = kindFilter ?? "demand";
+    else if (KOPERASI_HINTS.has(t)) kindFilter = kindFilter ?? "koperasi";
+    else if (!STOPWORDS.has(t)) terms.push(t);
+  }
+  return { kindFilter, terms };
+}
+
 /**
  * Pencarian sederhana bergaya natural: "yang lagi supply ikan dimana" →
  * intent = supply, kata kunci = "ikan" (dicocokkan ke nama barang,
@@ -58,17 +83,8 @@ export function searchEntities(
   publicKoperasi: PublicKoperasiMarker[] = [],
   origin: { lat: number; lng: number } | null = null
 ): SearchResult[] {
-  const tokens = tokenize(query);
-  if (tokens.length === 0) return [];
-
-  let kindFilter: EntityKind | null = null;
-  const terms: string[] = [];
-  for (const t of tokens) {
-    if (SUPPLY_HINTS.has(t)) kindFilter = kindFilter ?? "supply";
-    else if (DEMAND_HINTS.has(t)) kindFilter = kindFilter ?? "demand";
-    else if (KOPERASI_HINTS.has(t)) kindFilter = kindFilter ?? "koperasi";
-    else if (!STOPWORDS.has(t)) terms.push(t);
-  }
+  if (tokenize(query).length === 0) return [];
+  const { kindFilter, terms } = parseSearchIntent(query);
 
   const results: SearchResult[] = [];
 
